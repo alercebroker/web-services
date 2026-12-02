@@ -148,3 +148,18 @@ def get_group_neighbourhood(session_factory: SessionFactory, oid: int, sid: int)
     )
     with session_factory() as session:
         return session.execute(stmt).all()
+
+
+def get_object_positions(session_factory: SessionFactory, objects: Iterable[tuple[int, int]]) -> list[Row]:
+    """Mean positions of the given objects (``(oid, sid)`` pairs), for the ZTF data release search.
+
+    One row per object found: ``oid``, ``sid``, ``meanra``, ``meandec``. One statement.
+    """
+    objects = list(objects)
+    if not objects:
+        return []
+    stmt = select(Object.oid, Object.sid, Object.meanra, Object.meandec).where(
+        tuple_(Object.oid, Object.sid).in_(objects)
+    )
+    with session_factory() as session:
+        return session.execute(stmt).all()

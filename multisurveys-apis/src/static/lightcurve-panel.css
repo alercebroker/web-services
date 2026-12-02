@@ -619,3 +619,75 @@
     font: 12px/1.4 Roboto, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
     pointer-events: none;
 }
+
+/* ─── External sources panel ──────────────────────────────────────────────── */
+/* Below the chart, so the light curve stays visible; on phones, between the chart and the side panel.
+   lightcurve-app.js sets .lc-dr-open on the widget while it's shown. */
+#main-app .lc-dr {
+    order: 2;
+    max-height: 360px;
+    padding: 12px 16px;
+    overflow: auto;
+    background: var(--lc-bg);
+    color: var(--lc-text);
+    font-size: 13px;
+    border-top: 1px solid var(--lc-divider);
+}
+
+#main-app .lc-main {
+    order: 1;
+}
+
+#main-app .lc-side {
+    order: 3;
+}
+
+@media (min-width: 768px) {
+    #main-app .lc-widget.lc-dr-open {
+        height: auto;
+        grid-template-rows: 500px auto;
+    }
+
+    #main-app .lc-main,
+    #main-app .lc-side {
+        grid-row: 1;
+    }
+
+    #main-app .lc-dr {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+}
+
+#main-app .lc-dr-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 12px;
+}
+
+#main-app .lc-dr-head h3 {
+    margin-right: auto;
+}
+
+#main-app .lc-dr-note,
+#main-app .lc-dr-busy {
+    color: var(--lc-text-2);
+}
+
+/* While it searches again: the old table dimmed, and a note. */
+#main-app .lc-dr-busy {
+    display: none;
+    font-size: 12px;
+}
+
+#main-app .lc-dr.lc-dr-loading .lc-dr-busy {
+    display: inline;
+    animation: lc-pulse 1.2s ease-in-out infinite;
+}
+
+#main-app .lc-dr.lc-dr-loading form {
+    opacity: 0.5;
+    pointer-events: none;
+}

@@ -941,8 +941,53 @@ async function loadGroupPhotometry() {
 }
 
 // ─── External sources: load ZTF DR detections via fetch ──────────────────────
+// The release is searched around this object and the group members drawn on the light curve, either around
+// each one or once around their centre (drMode, chosen in the panel).
+let drMode = 'each';
+const drObjects = () => (config.group_selected ?? []).join(',');
+
+window.lcSetDrMode = mode => {
+    drMode = mode;
+    if (drPickerOpen()) window.lcOpenDrPicker();
+    if (config.external_sources?.enabled) loadAllDrDetections();
+};
+
+function drDetectionsUrl(apiUrl, oids, objects, mode = drMode) {
+    return `${apiUrl}/htmx/dr_detections?ra=${config.meanra}&dec=${config.meandec}&oids=${oids}`
+         + `&oid=${encodeURIComponent(config.oid)}&survey_id=${config.survey_id}`
+         + `&objects=${encodeURIComponent(objects)}&dr_mode=${mode}`;
+}
+
+// A new load cancels the one in flight, so an older answer can't overwrite a newer one.
+let drAbort = null;
+let drLoading = false;
+async function fetchDrDetections(url) {
+    drAbort?.abort();
+    const ctrl = drAbort = new AbortController();
+    drLoading = true;
+    updateChartStatus();
+    try {
+        const resp = await fetch(url, { signal: ctrl.signal });
+        if (!resp.ok) throw new Error(`DR fetch failed: ${resp.status}`);
+        return await resp.json();
+    } finally {
+        if (drAbort === ctrl) {
+            drAbort = null;
+            drLoading = false;
+            updateChartStatus();
+        }
+    }
+}
+
+function loadAllDrDetections() {
+    const apiUrl = window.__LC_DATA__.apiUrl;
+    fetchDrDetections(drDetectionsUrl(apiUrl, '', drObjects()))
+        .then(data => { drDetections = data; updateChart(); })
+        .catch(e => { if (e.name !== 'AbortError') console.error('DR auto-load failed:', e); });
+}
+
 /**
- * Called by the "Ok" button in the external-sources picker dialog.
+ * Called when a box is ticked in the external-sources panel.
  * Fetches ZTF DR detections from the server and adds them to the local pool.
  */
 window.lcApplyDrSources = async function (form) {
@@ -950,23 +995,84 @@ window.lcApplyDrSources = async function (form) {
         .map(el => el.value);
 
     try {
-        const apiUrl = window.__LC_DATA__.apiUrl;
-        const ra     = config.meanra;
-        const dec    = config.meandec;
-        const url    = `${apiUrl}/htmx/dr_detections?ra=${ra}&dec=${dec}&oids=${selected.join(',')}`;
-        const resp   = await fetch(url);
-        if (!resp.ok) throw new Error(`DR fetch failed: ${resp.status}`);
-        drDetections = await resp.json();
+        const apiUrl  = window.__LC_DATA__.apiUrl;
+        const objects = form.querySelector('[name="objects"]')?.value ?? '';
+        const mode    = form.querySelector('[name="dr_mode"]')?.value ?? drMode;
+        if (selected.length) {
+            drDetections = await fetchDrDetections(drDetectionsUrl(apiUrl, selected.join(','), objects, mode));
+        } else {
+            // An empty oids list means "all" to the server.
+            drAbort?.abort();
+            drDetections = [];
+        }
     } catch (e) {
+        if (e.name === 'AbortError') return;
         console.error('Failed to load ZTF DR detections:', e);
         drDetections = [];
     }
 
-    // Dismiss the picker overlay.
-    document.getElementById('dr-picker-container')?.classList.add('tw-hidden');
-
     updateChart();
 };
+
+// ─── External sources panel (below the chart) ────────────────────────────────
+let drPickerAbort = null;
+let drTickTimer = null;
+const drPicker = () => document.getElementById('dr-picker-container');
+
+function drPickerOpen() {
+    const el = drPicker();
+    return !!el && !el.classList.contains('tw-hidden');
+}
+
+// .lc-dr-open makes room for the panel under the chart (lightcurve-panel.css).
+function syncDrPanel() {
+    document.querySelector('#main-app .lc-widget')?.classList.toggle('lc-dr-open', drPickerOpen());
+}
+
+window.lcCloseDrPicker = () => {
+    drPickerAbort?.abort();
+    drPicker()?.classList.add('tw-hidden');
+    syncDrPanel();
+};
+
+// Opens or refreshes the panel for what the light curve draws now.
+window.lcOpenDrPicker = async function () {
+    const el = drPicker();
+    if (!el) return;
+    drPickerAbort?.abort();
+    const ctrl = drPickerAbort = new AbortController();
+    if (!el.innerHTML.trim()) el.innerHTML = '<p class="lc-dr-note">Searching the ZTF data release…</p>';
+    el.classList.add('lc-dr-loading');
+    el.classList.remove('tw-hidden');
+    syncDrPanel();
+    const params = new URLSearchParams({
+        oid: config.oid, survey_id: config.survey_id, meanra: config.meanra, meandec: config.meandec,
+        objects: drObjects(), dr_mode: drMode,
+    });
+    try {
+        const resp = await fetch(`${window.__LC_DATA__.apiUrl}/htmx/external_sources?${params}`, { signal: ctrl.signal });
+        if (!resp.ok) throw new Error(`DR picker failed: ${resp.status}`);
+        el.innerHTML = await resp.text();
+    } catch (e) {
+        if (e.name === 'AbortError') return;
+        console.error('DR picker failed:', e);
+        el.innerHTML = '<p class="lc-dr-note">Couldn’t search the ZTF data release. '
+                     + '<button type="button" class="lc-btn lc-btn-outline" onclick="lcOpenDrPicker()">Try again</button> '
+                     + '<button type="button" class="lc-btn lc-btn-outline" onclick="lcCloseDrPicker()">Close</button></p>';
+    } finally {
+        if (drPickerAbort === ctrl) {
+            drPickerAbort = null;
+            el.classList.remove('lc-dr-loading');
+        }
+    }
+};
+
+// Ticking a box redraws the chart (debounced for quick clicks).
+document.addEventListener('change', e => {
+    if (e.target?.name !== 'external_sources.selected_objects[]' || !drPickerOpen()) return;
+    clearTimeout(drTickTimer);
+    drTickTimer = setTimeout(() => window.lcApplyDrSources(e.target.form), 250);
+});
 
 // ─── Best-candidate period adoption ───────────────────────────────────────────
 // When fold is on and the user hasn't manually set a period, adopt the periodogram's
@@ -1077,6 +1183,7 @@ function updateChartStatus() {
     const messages = [];
     if (groupLoading.size) messages.push(`Loading ${plural(groupLoading.size, 'other object')}…`);
     if (config.fold && periodogramLoading && rawPeriodogram?.periods?.length) messages.push('Recomputing the period…');
+    if (drLoading) messages.push('Loading ZTF DR points…');
     el.textContent = messages.join(' · ');
     el.classList.toggle('tw-hidden', !messages.length);
 }
@@ -1202,6 +1309,7 @@ function bindTooltips() {
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 function init() {
+    syncDrPanel();
     paintBandChips();
     initChart();
     updateVisibility();
@@ -1256,17 +1364,19 @@ function init() {
         const extNow = config.external_sources?.enabled ?? false;
         if (extNow && !prevExtEnabled) {
             // Auto-load all DR detections immediately (no picker required).
-            const apiUrl = window.__LC_DATA__.apiUrl;
-            fetch(`${apiUrl}/htmx/dr_detections?ra=${config.meanra}&dec=${config.meandec}&oids=`)
-                .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-                .then(data => { drDetections = data; updateChart(); })
-                .catch(e => console.error('DR auto-load failed:', e));
+            loadAllDrDetections();
         } else if (!extNow && prevExtEnabled) {
+            drAbort?.abort();
             drDetections = [];
         }
         prevExtEnabled = extNow;
 
-        if (e?.target?.name === 'group.objects[]' || e?.target?.name === 'group.enabled') loadGroupPhotometry();
+        if (e?.target?.name === 'group.objects[]' || e?.target?.name === 'group.enabled') {
+            loadGroupPhotometry();
+            // The release follows the members drawn.
+            if (config.external_sources?.enabled) loadAllDrDetections();
+            if (drPickerOpen()) window.lcOpenDrPicker();
+        }
     }
     function onFormInput(e) {
         if (e.target.name === 'period' || e.target.name === 'offset_num') {

@@ -1,8 +1,8 @@
 <!-- Layout in static/lightcurve-panel.css: stacked on phones, chart + 270px side panel and 500px high from 768px -->
 <div class="lc-widget tw-relative tw-bg-white dark:tw-bg-[#1e1e1e]">
 
-  <!-- External sources picker overlay – populated by HTMX on demand -->
-  <div id="dr-picker-container" class="tw-hidden tw-absolute tw-inset-0 tw-z-50 tw-bg-white dark:tw-bg-[#1e1e1e] tw-overflow-auto tw-p-4">
+  <!-- External sources panel, below the chart – filled by lcOpenDrPicker on demand -->
+  <div id="dr-picker-container" class="lc-dr tw-hidden" role="region" aria-label="ZTF DR objects nearby">
   </div>
 
   <div class="lc-main">

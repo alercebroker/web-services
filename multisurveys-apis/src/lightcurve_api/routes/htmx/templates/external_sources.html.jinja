@@ -1,11 +1,30 @@
-<div class="tw-flex tw-items-center tw-justify-between tw-mb-4">
+<div class="lc-dr-head">
   <h3 class="tw-font-semibold tw-text-gray-900 dark:tw-text-gray-100 tw-text-base">ZTF DR objects nearby</h3>
-  <button type="button" onclick="document.getElementById('dr-picker-container').classList.add('tw-hidden')"
+  <span class="lc-dr-busy" role="status">Searching…</span>
+  <button type="button" onclick="lcCloseDrPicker()"
           class="tw-text-gray-400 hover:tw-text-gray-700 dark:hover:tw-text-gray-200 tw-text-xl tw-leading-none"
           aria-label="Close">&times;</button>
 </div>
 
+{% if n_drawn > 1 %}
+<div class="tw-mb-3 tw-text-sm tw-text-gray-700 dark:tw-text-gray-300" id="dr-searched">
+  <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-3">
+    <span>Search the {{ n_drawn }} objects drawn on the light curve (this one and {{ n_drawn - 1 }} group member{{ "s" if n_drawn > 2 }}):</span>
+    {% for mode, label in [("each", "around each one"), ("centre", "around their centre")] %}
+    <label class="tw-inline-flex tw-items-center tw-gap-1 tw-cursor-pointer">
+      <input type="radio" name="dr_mode_choice" value="{{ mode }}" {% if dr_mode == mode %}checked{% endif %}
+             onchange="lcSetDrMode('{{ mode }}')"/>
+      {{ label }}
+    </label>
+    {% endfor %}
+  </div>
+  <p class="tw-text-gray-500 tw-mt-1">{{ n_cones }} search{{ "es" if n_cones != 1 }} of 1.5″{{ ", merged by release id" if n_cones > 1 }}.</p>
+</div>
+{% endif %}
+
 <form id="dr-table">
+  <input type="hidden" name="objects" value="{{ objects }}"/>
+  <input type="hidden" name="dr_mode" value="{{ dr_mode }}"/>
   <table class="tw-min-w-full tw-border tw-divide-y">
       <thead>
           <tr class="">
@@ -17,6 +36,7 @@
               <th class="tw-text-center">rcid</th>
               <th class="tw-text-center">ra</th>
               <th class="tw-text-center">dec</th>
+              {% if n_drawn > 1 %}<th class="tw-text-center">nearest to</th>{% endif %}
           </tr>
       </thead>
       <tbody class="tw-divide-y">
@@ -41,10 +61,12 @@
                   <td class="tw-text-right">{{ object.rcid }}</td>
                   <td class="tw-text-right">{{ object.ra }}</td>
                   <td class="tw-text-right">{{ object.dec }}</td>
+                  {% if n_drawn > 1 %}
+                  {% set nr = near.get(object.objectId) %}
+                  <td class="tw-text-right">{% if nr %}{{ nr[0] }} ({{ "%.2f"|format(nr[1]) }}″){% endif %}</td>
+                  {% endif %}
               </tr>
           {% endfor %}
       </tbody>
   </table>
-  <button type="button" class="tw-mt-4 tw-px-4 tw-py-2 tw-bg-blue-600 tw-text-white tw-rounded hover:tw-bg-blue-700"
-          onclick="lcApplyDrSources(this.closest('form'))">Ok</button>
 </form>
