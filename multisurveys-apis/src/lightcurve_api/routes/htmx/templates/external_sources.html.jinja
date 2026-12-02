@@ -5,46 +5,73 @@
           aria-label="Close">&times;</button>
 </div>
 
-<form id="dr-table">
-  <table class="tw-min-w-full tw-border tw-divide-y">
-      <thead>
-          <tr class="">
-              <th class="tw-w-12 tw-text-center"></th>
-              <th class="tw-text-center">ObjectId</th>
-              <th class="tw-text-center">filterid</th>
-              <th class="tw-text-center">nepochs</th>
-              <th class="tw-text-center">fieldid</th>
-              <th class="tw-text-center">rcid</th>
-              <th class="tw-text-center">ra</th>
-              <th class="tw-text-center">dec</th>
-          </tr>
-      </thead>
-      <tbody class="tw-divide-y">
-          {% set selected_objects = config_state.external_sources.selected_objects %}
+{% if n_drawn > 1 %}
+<div class="tw-mb-3 tw-text-base tw-text-gray-700 dark:tw-text-gray-300" id="dr-searched">
+  <div class="tw-flex tw-flex-wrap tw-items-center tw-gap-3">
+    <span>Search the {{ n_drawn }} objects drawn on the light curve (this one and {{ n_drawn - 1 }} group member{{ "s" if n_drawn > 2 }}):</span>
+    {% for mode, label in [("each", "around each one"), ("centre", "around their centre")] %}
+    <label class="tw-inline-flex tw-items-center tw-gap-1 tw-cursor-pointer">
+      <input type="radio" name="dr_mode_choice" value="{{ mode }}" {% if dr_mode == mode %}checked{% endif %}
+             onchange="lcSetDrMode('{{ mode }}')"/>
+      {{ label }}
+    </label>
+    {% endfor %}
+  </div>
+  <p class="tw-text-gray-500 tw-mt-1">{{ n_cones }} search{{ "es" if n_cones != 1 }} of 1.5″{{ ", merged by release id" if n_cones > 1 }}.</p>
+</div>
+{% endif %}
 
-          {% for object in config_state.external_sources.objects %}
-              <tr class="hover:tw-bg-gray-400">
-                  <td class="tw-text-center">
-                      <input type="checkbox"
-                              class="tw-form-checkbox tw-h-6 tw-w-6 tw-text-blue-600"
-                              name="external_sources.selected_objects[]"
-                              value="{{ object.objectId }}"
-                              {% if object.objectId in selected_objects or selected_objects|length == 0 %}
-                                checked
-                              {% endif %}
-                      />
-                  </td>
-                  <td class="tw-text-right">{{ object.objectId }}</td>
-                  <td class="tw-text-right">{{ object.filterid }}</td>
-                  <td class="tw-text-right">{{ object.nepochs }}</td>
-                  <td class="tw-text-right">{{ object.fieldid }}</td>
-                  <td class="tw-text-right">{{ object.rcid }}</td>
-                  <td class="tw-text-right">{{ object.ra }}</td>
-                  <td class="tw-text-right">{{ object.dec }}</td>
-              </tr>
-          {% endfor %}
-      </tbody>
+<div class="lc-dr-body">
+<!-- Sky map: offsets from this object, east to the left; drawn by lightcurve-app.js (drawDrSky) -->
+<figure class="lc-dr-sky-wrap">
+  <div id="dr-sky" class="lc-dr-sky" role="img" aria-label="Positions of this object, the group members drawn and the ZTF DR objects found"></div>
+  <figcaption class="lc-dr-sky-key">
+    <span><b class="lc-dr-key-viewed">{{ "■" if sky.objects[0].survey == "ztf" else "●" }}</b> this object</span>
+    {% if n_drawn > 1 %}<span><b>□</b> ZTF <b>○</b> LSST group members drawn</span>{% endif %}
+    <span><b>▪</b> ZTF DR objects, coloured by band</span>
+    <span><b>◌</b> the 1.5″ search{{ "es" if n_cones != 1 }}</span>
+  </figcaption>
+  <script type="application/json" id="dr-sky-data">{{ sky | tojson }}</script>
+</figure>
+
+<!-- Styled as the search results table (object_api objects_table), in lightcurve-panel.css (.lc-dr-table) -->
+<form id="dr-table">
+  <table class="lc-dr-table">
+    <thead>
+      <tr>
+        <th><span class="lc-sr">Draw</span></th>
+        <th>DR object</th>
+        <th>Band</th>
+        <th title="Number of epochs in the data release">Epochs</th>
+        <th title="ZTF field">Field</th>
+        <th title="ZTF readout channel: the CCD quadrant, 0 to 63">rcid</th>
+        {% if n_drawn > 1 %}<th title="The drawn object it was found closest to, and how far">Nearest to</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% set selected_objects = config_state.external_sources.selected_objects %}
+      {% for object in config_state.external_sources.objects %}
+      <tr>
+        <td>
+          <input type="checkbox"
+                 name="external_sources.selected_objects[]"
+                 value="{{ object.objectId }}"
+                 aria-label="Draw DR object {{ object.objectId }}"
+                 {% if object.objectId in selected_objects or selected_objects|length == 0 %}checked{% endif %}/>
+        </td>
+        <td>{{ object.objectId }}</td>
+        <td>{{ {1: "g", 2: "r", 3: "i"}.get(object.filterid, object.filterid) }}</td>
+        <td>{{ object.nepochs }}</td>
+        <td>{{ object.fieldid }}</td>
+        <td>{{ object.rcid }}</td>
+        {% if n_drawn > 1 %}
+        {% set nr = near.get(object.objectId) %}
+        <td>{% if nr %}{{ nr[0] }} ({{ "%.2f"|format(nr[1]) }}″){% endif %}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
   </table>
-  <button type="button" class="tw-mt-4 tw-px-4 tw-py-2 tw-bg-blue-600 tw-text-white tw-rounded hover:tw-bg-blue-700"
-          onclick="lcApplyDrSources(this.closest('form'))">Ok</button>
+  <button type="button" class="lc-btn lc-dr-ok" onclick="lcApplyDrSources(this.closest('form'))">Ok</button>
 </form>
+</div>

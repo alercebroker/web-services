@@ -601,8 +601,99 @@
 }
 
 #main-app .lc-pulse,
-#main-app .lc-btn[aria-busy="true"] {
+#main-app .lc-btn[aria-busy="true"],
+#main-app .lc-dr-loading {
     animation: lc-pulse 1.5s ease-in-out infinite;
+}
+
+/* ─── ZTF DR picker: the sky map beside the table, above it on narrow screens ─── */
+#main-app .lc-dr-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+#main-app .lc-dr-body > form {
+    flex: 1 1 400px;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+#main-app .lc-dr-sky-wrap {
+    flex: 0 0 auto;
+    margin: 0;
+}
+
+/* Square plot area: the grid's margins differ by 4px (drawDrSky) */
+#main-app .lc-dr-sky {
+    width: 300px;
+    height: 296px;
+}
+
+/* The picker's table, as the search results table (object_api objects_table): no frame, a muted header, a line
+   between rows and a light hover; 16px text, the components' minimum */
+#main-app .lc-dr-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 16px;
+    color: var(--lc-text);
+}
+
+#main-app .lc-dr-table th {
+    height: 34px;
+    padding: 0 16px;
+    font-weight: 600;
+    color: var(--lc-text-2);
+    white-space: nowrap;
+}
+
+#main-app .lc-dr-table td {
+    height: 32px;
+    padding: 0 16px;
+    white-space: nowrap;
+}
+
+#main-app .lc-dr-table tbody tr {
+    border-top: 1px solid rgba(117, 117, 117, 0.7);
+    border-bottom: 1px solid rgba(117, 117, 117, 0.7);
+}
+
+#main-app .lc-dr-table tbody tr:hover {
+    background: rgba(178, 178, 178, 0.5);
+}
+
+#main-app .lc-dr-table input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--lc-primary);
+    cursor: pointer;
+}
+
+#main-app .lc-dr-ok {
+    height: 32px;
+    margin-top: 16px;
+    padding: 0 16px;
+    font-size: 16px;
+}
+
+#main-app .lc-dr-sky-key {
+    display: flex;
+    flex-direction: column;
+    max-width: 300px;
+    font-size: 16px;
+    color: var(--lc-text-2);
+}
+
+#main-app .lc-dr-key-viewed {
+    color: #1976d2;
+}
+
+/* The ZTF DR picker while it searches again (its "around each one" / "around their centre") */
+#main-app .lc-dr-loading {
+    pointer-events: none;
 }
 
 /* A button waiting for what it opens, e.g. the ZTF DR picker still on its way */

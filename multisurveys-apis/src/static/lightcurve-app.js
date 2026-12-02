@@ -36,14 +36,15 @@ let periodUserModified = false;
 // Guard so programmatic period updates (applyBestCandidatePeriod) don't trip the
 // user-modified flag via the form's input/change handlers.
 let settingPeriodProgrammatically = false;
-// ZTF Data Release detections of every DR object near this one: fetched once, the first time the ZTF DR switch is
-// turned on, and kept while the switch goes off and on (loadDrDetections). null until then.
-let drDetections = null;
-let drLoading = false;
-// The DR objects chosen in the picker (its "Ok"), as strings; null draws them all.
-let drSelected = null;
-// The picker's fetch (loadDrPicker), once per object: a promise that settles when its HTML is in place.
-let drPickerLoad = null;
+// ZTF Data Release, searched around this object and the group members drawn (drSearch). Each search's detections and
+// picker are fetched once and kept, so turning the switch off and on, or drawing the same members again, is instant.
+let drDetections = new Map();   // search key → detections
+let drLoads      = new Map();   // search key → promise of the detections' fetch
+let drPickers    = new Map();   // search key → promise of the picker's HTML (null if it failed)
+// The DR objects unticked in the picker (its "Ok"), as strings: the new ones a wider search finds are drawn.
+let drHidden = new Set();
+// How the drawn group members are searched: a cone around 'each', or one around their 'centre'. Kept across objects.
+let drMode = 'each';
 // Object group (association): the members and nearby objects listed in the config panel, or null.
 let groupInfo = null;
 // Photometry of other objects of the group, fetched on demand: key "survey:oid" → { detections, forcedPhotometry }.
@@ -70,10 +71,10 @@ function loadState() {
     periodogramStatus             = null;
     periodUserModified            = false;
     settingPeriodProgrammatically = false;
-    drDetections                  = null;
-    drLoading                     = false;
-    drSelected                    = null;
-    drPickerLoad                  = null;
+    drDetections                  = new Map();
+    drLoads                       = new Map();
+    drPickers                     = new Map();
+    drHidden                      = new Set();
     groupInfo                     = data.group ?? null;
     groupPhot                     = new Map();
     groupLoading                  = new Set();
@@ -284,8 +285,8 @@ function drawnDetections(cfg) {
 }
 
 function drawnDr() {
-    if (!drDetections) return [];
-    return drSelected ? drDetections.filter(d => drSelected.has(String(d.objectid))) : drDetections;
+    const points = drDetections.get(drSearch().key) ?? [];
+    return drHidden.size ? points.filter(d => !drHidden.has(String(d.objectid))) : points;
 }
 
 function drawnForcedPhotometry(cfg) {
@@ -950,66 +951,200 @@ async function loadGroupPhotometry() {
     }
 }
 
-// ─── ZTF DR: fetch the detections once, choose objects locally ───────────────
-// Every DR object near this one comes in one request (the DR API answers by position); the picker then only filters
-// what is already loaded. A failure leaves the DR out, and the next time the switch is turned on tries again.
-async function loadDrDetections() {
-    if (drDetections || drLoading) return;
-    drLoading = true;
-    updateChartStatus();
-    const generation = loadGeneration;
-    try {
-        const resp = await fetch(apiUrl('/htmx/dr_detections', viewedPosition()));
-        if (!resp.ok) throw new Error(`ZTF DR detections: ${resp.status}`);
-        const data = await resp.json();
-        if (generation === loadGeneration) drDetections = data;
-    } catch (e) {
-        console.error('Failed to load ZTF DR detections:', e);
-    } finally {
-        if (generation === loadGeneration) {
-            drLoading = false;
-            refreshStatus();
-            updateChart();
-        }
-    }
+// ─── ZTF DR: searched around the objects drawn, choose objects locally ───────
+// The release is searched around this object and the group members drawn on the light curve: a cone around each, or
+// one around their centre (drMode, chosen in the picker). The server merges the cones by release id. Each search is
+// fetched once; the picker then only filters what is loaded. A failure leaves the DR out until the next change.
+function drSearch() {
+    const objects = [...(config.group_selected ?? [])].sort().join(',');
+    return { objects, mode: drMode, key: objects ? `${drMode} ${objects}` : '' };
 }
 
-// The picker of DR objects, fetched along with the detections when the switch is first turned on (or on the first
-// click of its filter button), so it's usually ready before it's asked for. A failure lets the next click try again.
-function loadDrPicker() {
-    if (drPickerLoad) return drPickerLoad;
+function drLoadingNow() {
+    const { key } = drSearch();
+    return drLoads.has(key) && !drDetections.has(key);
+}
+
+function drParams({ objects, mode }) {
+    return { oid: config.oid, survey_id: config.survey_id, objects, dr_mode: mode };
+}
+
+function loadDrDetections() {
+    const search = drSearch();
+    if (drLoads.has(search.key)) return drLoads.get(search.key);
     const generation = loadGeneration;
-    const url = apiUrl('/htmx/external_sources', {
-        oid: config.oid, survey_id: config.survey_id, meanra: config.meanra, meandec: config.meandec,
-    });
-    drPickerLoad = fetch(url)
-        .then(resp => { if (!resp.ok) throw new Error(`ZTF DR picker: ${resp.status}`); return resp.text(); })
-        .then(html => {
-            if (generation === loadGeneration) document.getElementById('dr-picker-container').innerHTML = html;
+    const load = fetch(apiUrl('/htmx/dr_detections', { ...viewedPosition(), ...drParams(search) }))
+        .then(resp => { if (!resp.ok) throw new Error(`ZTF DR detections: ${resp.status}`); return resp.json(); })
+        .then(data => { if (generation === loadGeneration) drDetections.set(search.key, data); })
+        .catch(e => {
+            console.error('Failed to load ZTF DR detections:', e);
+            if (generation === loadGeneration) drLoads.delete(search.key);
         })
-        .catch(e => { console.error('Failed to load the ZTF DR picker:', e); drPickerLoad = null; });
-    return drPickerLoad;
+        .finally(() => {
+            if (generation === loadGeneration) {
+                refreshStatus();
+                updateChart();
+            }
+        });
+    drLoads.set(search.key, load);
+    updateChartStatus();
+    return load;
 }
 
-// The filter button: opens the picker, waiting for it if it's still on its way, with its checkboxes set to what is
-// drawn, so closing it without "Ok" discards the changes.
-window.lcOpenDrPicker = async function (button) {
-    button.setAttribute('aria-busy', 'true');
-    await loadDrPicker();
-    button.removeAttribute('aria-busy');
+// The picker of the current search: fetched after its detections while the switch is on (its cones are then in the
+// server's cache), or on the first click of the filter button. A failure lets the next click try again.
+function loadDrPicker() {
+    const search = drSearch();
+    if (!drPickers.has(search.key)) {
+        const generation = loadGeneration;
+        const url = apiUrl('/htmx/external_sources', {
+            meanra: config.meanra, meandec: config.meandec, ...drParams(search),
+        });
+        drPickers.set(search.key, fetch(url)
+            .then(resp => { if (!resp.ok) throw new Error(`ZTF DR picker: ${resp.status}`); return resp.text(); })
+            .catch(e => {
+                console.error('Failed to load the ZTF DR picker:', e);
+                if (generation === loadGeneration) drPickers.delete(search.key);
+                return null;
+            }));
+    }
+    return drPickers.get(search.key);
+}
+
+// Shows the picker with its checkboxes set to what is drawn, so closing it without "Ok" discards the changes.
+function showDrPicker(html) {
     const container = document.getElementById('dr-picker-container');
-    if (!container?.querySelector('#dr-table')) return;
+    if (!container || !html) return;
+    container.innerHTML = html;
     for (const el of container.querySelectorAll('[name="external_sources.selected_objects[]"]')) {
-        el.checked = !drSelected || drSelected.has(el.value);
+        el.checked = !drHidden.has(el.value);
     }
     container.classList.remove('tw-hidden');
+    drawDrSky(container);
+    // Ticking a DR object in the table fades it in or out on the map. The container outlives its content: bind once.
+    if (!container.dataset.skyBound) {
+        container.dataset.skyBound = 'true';
+        container.addEventListener('change', e => {
+            if (e.target.name === 'external_sources.selected_objects[]') drawDrSky(container);
+        });
+    }
+}
+
+// ─── ZTF DR picker: sky map ───────────────────────────────────────────────────
+// Offsets in arcseconds from the viewed object, east to the left as on the sky: the objects drawn in their survey's
+// shape (the viewed one filled), the DR objects found as small squares in their band's colour (faint while
+// unticked), and the 1.5″ cones searched, which tell "around each one" from "around their centre" at a glance.
+let skyChart = null;
+const SKY_VIEWED = '#1976d2';
+
+function drawDrSky(container) {
+    skyChart?.dispose();
+    skyChart = null;
+    const dom = container.querySelector('#dr-sky');
+    const raw = container.querySelector('#dr-sky-data')?.textContent;
+    if (!dom || !raw) return;
+    const sky = JSON.parse(raw);
+
+    const { ra: ra0, dec: dec0 } = sky.objects[0];
+    const cosDec = Math.cos(dec0 * Math.PI / 180);
+    const offset = p => [((((p.ra - ra0) + 540) % 360) - 180) * cosDec * 3600, (p.dec - dec0) * 3600];
+    const objects = sky.objects.map((o, i) => ({ ...o, xy: offset(o), viewed: i === 0 }));
+    const dr      = sky.dr.map(d => ({ ...d, xy: offset(d) }));
+    const cones   = sky.cones.map(offset);
+    const hidden  = new Set([...container.querySelectorAll('[name="external_sources.selected_objects[]"]')]
+        .filter(el => !el.checked).map(el => el.value));
+
+    // Same scale on both axes, around this object, wide enough for every cone and point; the box is square (CSS).
+    const half = Math.ceil(2 * 1.1 * Math.max(
+        ...cones.flatMap(([x, y]) => [Math.abs(x) + sky.radius, Math.abs(y) + sky.radius]),
+        ...[...objects, ...dr].flatMap(p => p.xy.map(Math.abs)),
+    )) / 2;
+    const circle = ([x, y]) => Array.from({ length: 65 }, (_, k) => {
+        const t = 2 * Math.PI * k / 64;
+        return [x + sky.radius * Math.cos(t), y + sky.radius * Math.sin(t)];
+    });
+    const away = p => `${Math.hypot(...p.xy).toFixed(2)}″ from this object`;
+
+    const ink   = isDark() ? '#e0e0e0' : '#424242';
+    const muted = isDark() ? '#9e9e9e' : '#757575';
+    const text  = { fontSize: 16, color: muted, fontFamily: CHART_FONT };
+    const axis  = (name, inverse, nameGap) => ({
+        type: 'value', min: -half, max: half, inverse, name, nameLocation: 'middle', nameGap, nameTextStyle: text,
+        splitNumber: 4, splitLine: { show: false }, axisLine: { lineStyle: { color: muted } },
+        axisLabel: { ...text, showMinLabel: false, showMaxLabel: false },
+    });
+
+    skyChart = echarts.init(dom, currentTheme());
+    skyChart.setOption({
+        backgroundColor: 'transparent',
+        animation: false,
+        grid: { left: 56, right: 12, top: 12, bottom: 52 },
+        xAxis: axis('← E   ΔRA (″)', true, 32),
+        yAxis: axis('ΔDec (″)', false, 36),
+        tooltip: {
+            trigger: 'item',
+            // Inside the plot: the picker can sit at the window's left edge, which would cut a tooltip opening left
+            confine: true,
+            textStyle: { fontSize: 16, fontFamily: CHART_FONT },
+            formatter: p => p.data.tip ? `${p.data.name}<br>${p.data.tip}` : p.data.name,
+        },
+        series: [
+            ...cones.map(c => ({
+                type: 'line', data: circle(c), showSymbol: false, silent: true, z: 1,
+                lineStyle: { type: 'dashed', width: 1, color: muted },
+            })),
+            {
+                type: 'scatter', z: 2, symbol: 'rect', symbolSize: 7,
+                data: dr.map(d => ({
+                    value: d.xy, name: `ZTF DR ${d.id}${d.band ? ` (${d.band})` : ''}`, tip: away(d),
+                    itemStyle: { color: bandColor(d.band), opacity: hidden.has(d.id) ? 0.2 : 0.9 },
+                })),
+            },
+            {
+                type: 'scatter', z: 3,
+                data: objects.map(o => ({
+                    value: o.xy, name: o.viewed ? `${o.label}, this object` : o.label, tip: o.viewed ? '' : away(o),
+                    symbol: SURVEY_SYMBOLS[o.survey] ?? 'circle',
+                    symbolSize: o.viewed ? 13 : 11,
+                    itemStyle: o.viewed
+                        ? { color: SKY_VIEWED, borderColor: ink, borderWidth: 1 }
+                        : { color: 'transparent', borderColor: ink, borderWidth: 1.5 },
+                })),
+            },
+        ],
+    });
+}
+
+// The filter button: opens the picker of what is drawn now, waiting for it if it's still on its way.
+window.lcOpenDrPicker = async function (button) {
+    const { key } = drSearch();
+    button.setAttribute('aria-busy', 'true');
+    const html = await loadDrPicker();
+    button.removeAttribute('aria-busy');
+    if (drSearch().key === key) showDrPicker(html);
+};
+
+// The picker's "around each one" / "around their centre": searches again, and shows that search's picker.
+window.lcSetDrMode = async function (mode) {
+    drMode = mode;
+    const { key } = drSearch();
+    const container = document.getElementById('dr-picker-container');
+    container?.classList.add('lc-dr-loading');
+    if (config.external_sources?.enabled) {
+        updateChart();
+        await loadDrDetections();
+    }
+    const html = await loadDrPicker();
+    container?.classList.remove('lc-dr-loading');
+    if (drSearch().key === key) showDrPicker(html);
 };
 
 // The picker's "Ok": draw only the checked DR objects.
 window.lcApplyDrSources = function (form) {
-    const boxes   = [...form.querySelectorAll('[name="external_sources.selected_objects[]"]')];
-    const checked = boxes.filter(el => el.checked).map(el => el.value);
-    drSelected = checked.length === boxes.length ? null : new Set(checked);
+    for (const el of form.querySelectorAll('[name="external_sources.selected_objects[]"]')) {
+        if (el.checked) drHidden.delete(el.value);
+        else drHidden.add(el.value);
+    }
     document.getElementById('dr-picker-container')?.classList.add('tw-hidden');
     updateChart();
 };
@@ -1122,7 +1257,7 @@ function updateChartStatus() {
     if (!el) return;
     const messages = [];
     if (groupLoading.size) messages.push(`Loading ${plural(groupLoading.size, 'other object')}…`);
-    if (drLoading && config.external_sources?.enabled) messages.push('Loading ZTF DR…');
+    if (config.external_sources?.enabled && drLoadingNow()) messages.push('Loading ZTF DR…');
     if (config.fold && periodogramLoading && rawPeriodogram?.periods?.length) messages.push('Recomputing the period…');
     el.textContent = messages.join(' · ');
     el.classList.toggle('tw-hidden', !messages.length);
@@ -1299,10 +1434,8 @@ function init() {
         if (pdNow && !prevPeriodogramEnabled) loadPeriodogram();
         prevPeriodogramEnabled = pdNow;
 
-        if (config.external_sources?.enabled) {
-            loadDrDetections();
-            loadDrPicker();
-        }
+        // The search follows the group members drawn: each new set is searched once, then its picker is fetched.
+        if (config.external_sources?.enabled) loadDrDetections().then(() => loadDrPicker());
         // The status badge also covers the DR: turning it off hides its "Loading", turning it on shows it again.
         if (e?.target?.name === 'external_sources.enabled') updateChartStatus();
 
