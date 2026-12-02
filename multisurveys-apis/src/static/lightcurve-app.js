@@ -692,8 +692,8 @@ function updateVisibility() {
         }
     }
 
-    // Show/hide ZTF DR band-toggle row based on external sources enabled.
-    document.querySelector('.ztf-dr-bands-row')?.classList.toggle(
+    // The ZTF DR band chips show while the ZTF DR switch is on.
+    document.querySelector('.ztf-dr-bands')?.classList.toggle(
         'tw-hidden', !(config.external_sources?.enabled)
     );
 }
@@ -777,7 +777,7 @@ function setToggleLocked(el, locked, reason) {
 }
 
 // ─── Diff/Total toggle ────────────────────────────────────────────────────────
-// Fold and external sources only work with total magnitude, so while either is on the
+// Fold and the ZTF DR only work with total magnitude, so while either is on the
 // switch is forced to Total and locked. Turning both off restores the user's choice.
 // The other objects of the group don't lock it: they are drawn in whatever the user chose,
 // with a warning of what each choice means across surveys (updateGroupModeNote).
@@ -794,7 +794,7 @@ function syncTotalToggle(form) {
         el.checked = el.dataset.checkedBeforeLock !== 'false';
     }
     setToggleLocked(el, needsTotal,
-        'Fold and external sources use total magnitude. Turn them off to switch back to Diff.');
+        'Fold and ZTF DR use total magnitude. Turn them off to switch back to Diff.');
 }
 
 // ─── Object group: what Diff and Total mean across objects ────────────────────
