@@ -78,7 +78,7 @@ function loadState() {
 let documentListenersBound = false;
 
 // ─── Visual constants ─────────────────────────────────────────────────────────
-// Color says the band and the marker says the survey (SYMBOLS), as in the experimental explorer: g is
+// Color says the band and the marker says the survey (SURVEY_SYMBOLS), as in the experimental explorer: g is
 // the same green in ZTF and LSST, so the two surveys of a band read as one curve.
 const BAND_COLORS = { u: '#56B4E9', g: '#009E73', r: '#D55E00', i: '#E69F00', z: '#CC79A7', y: '#0072B2' };
 
@@ -93,14 +93,11 @@ const NDL_SYMBOL =
     'path://M0,49.017c0-13.824,11.207-25.03,25.03-25.03h438.017c13.824,0,25.029,' +
     '11.207,25.029,25.03L262.81,455.745c0,0-18.772,18.773-37.545,0C206.494,436.973,0,49.017,0,49.017z';
 
-// Detections are filled: squares for ZTF, circles for LSST. Forced photometry is a hollow triangle, pointing
-// down for ZTF and up for LSST (SYMBOL_ROTATE). ZTF DR points are small faint hollow squares.
-const SYMBOLS = {
-    'ztf':    { det: 'rect',   'lim. mag': NDL_SYMBOL, 'f. phot': 'triangle' },
-    'lsst':   { det: 'circle',                         'f. phot': 'triangle' },
-    'ztf dr': { det: 'rect',   'lim. mag': NDL_SYMBOL, 'f. phot': 'triangle' },
-};
-const SYMBOL_ROTATE = { 'ztf': { 'f. phot': 180 }, 'ztf dr': { 'f. phot': 180 } };
+// The shape is the survey and the fill the data type: detections filled, forced photometry hollow, in the
+// survey's shape. Triangles are only for limiting magnitudes, whatever the survey. A new survey gets a shape of
+// its own here (the next is 'diamond'), and its marker in the panel's legend (band_toggles.html.jinja).
+// ZTF DR points are context, not the object's alerts: small, faint, filled ZTF squares.
+const SURVEY_SYMBOLS = { 'ztf': 'rect', 'lsst': 'circle', 'ztf dr': 'rect' };
 const HOLLOW = new Set(['f. phot']);
 
 // Other objects of the group are drawn darker and translucent, so the object being viewed stands out.
@@ -185,7 +182,7 @@ function makeSeries(type, survey, band, data, member = false) {
     const sk     = survey.toLowerCase();
     const color  = seriesColor(band, member);
     const dr     = sk === 'ztf dr';
-    const hollow = HOLLOW.has(type) || dr;
+    const hollow = HOLLOW.has(type);
     return {
         name:       `${type} ${survey.toUpperCase()}: ${band}`,
         type:       'scatter',
@@ -195,10 +192,9 @@ function makeSeries(type, survey, band, data, member = false) {
             color:       hollow ? 'rgba(0,0,0,0)' : color,
             borderColor: color,
             borderWidth: hollow ? 1.5 : 0,
-            opacity:     member ? MEMBER_OPACITY : dr ? 0.6 : 1,
+            opacity:     member ? MEMBER_OPACITY : dr ? 0.4 : 1,
         },
-        symbol:       SYMBOLS[sk]?.[type]  ?? 'circle',
-        symbolRotate: SYMBOL_ROTATE[sk]?.[type] ?? 0,
+        symbol:       type === 'lim. mag' ? NDL_SYMBOL : SURVEY_SYMBOLS[sk] ?? 'circle',
         symbolSize:   dr ? 6 : 8,
         survey:       sk,
         z:            dr ? 2 : member ? 5 : 10,

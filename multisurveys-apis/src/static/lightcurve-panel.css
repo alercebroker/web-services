@@ -222,6 +222,12 @@
     flex-shrink: 0;
 }
 
+/* The survey's marker shape, at the start of its band chips */
+#main-app .lc-ctl > .lc-marker {
+    width: 10px;
+    height: 10px;
+}
+
 /* ─── Switch (Vuetify-like, compact) ───────────────────────────────────────── */
 #main-app .lc-switch {
     display: inline-flex;

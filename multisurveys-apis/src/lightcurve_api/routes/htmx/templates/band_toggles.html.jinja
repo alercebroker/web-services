@@ -1,7 +1,9 @@
 {#
   Bands and data types. The chips double as the chart's legend: each band chip takes the color of its
-  series (set by lightcurve-app.js from its COLORS table), and each type chip shows the markers it is
-  drawn with (SYMBOLS in lightcurve-app.js).
+  series (set by lightcurve-app.js from its COLORS table), each survey's row starts with its marker shape, and each
+  type chip its fill on a neutral shape: filled detections, hollow forced photometry, triangles for limiting
+  magnitudes (SURVEY_SYMBOLS in lightcurve-app.js). One marker per survey and one per type, so a new survey adds
+  a row, not a marker to every chip.
 #}
 {% import 'toggle.html.jinja' as ui %}
 
@@ -18,46 +20,49 @@
   {%- elif shape == 'roundRect' %}<rect x="0.5" y="0.5" width="9" height="9" rx="2.5" fill="currentColor"/>
   {%- elif shape == 'square' %}<rect x="0.5" y="0.5" width="9" height="9" fill="currentColor"/>
   {%- elif shape == 'diamond' %}<path d="M5 0 L10 5 L5 10 L0 5 Z" fill="currentColor"/>
+  {%- elif shape == 'openRoundRect' %}<rect x="1" y="1" width="8" height="8" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/>
+  {%- elif shape == 'faintSquare' %}<rect x="1.5" y="1.5" width="7" height="7" fill="currentColor" opacity="0.5"/>
   {%- elif shape == 'triangle' %}<path d="M0 1 H10 L5 10 Z" fill="currentColor"/>
-  {%- elif shape == 'openTriangleDown' %}<path d="M1 1.5 H9 L5 9 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
-  {%- elif shape == 'openTriangleUp' %}<path d="M1 8.5 H9 L5 1 Z" fill="none" stroke="currentColor" stroke-width="1.4"/>
   {%- endif %}</svg>
 {%- endmacro %}
 
-{% macro type_chip(value, text, checked, markers) -%}
+{% macro type_chip(value, text, checked, shape) -%}
 <label class="lc-chip lc-type">
   <input type="checkbox" name="data_types[]" value="{{ value }}" class="lc-sr" {% if checked %}checked{% endif %}>
-  <span>{% for shape, title in markers %}{{ marker(shape, title) }}{% endfor %}{{ text }}</span>
+  <span>{{ marker(shape, text) }}{{ text }}</span>
 </label>
 {%- endmacro %}
 
 <div class="lc-row">
-  {{ ui.label("ZTF", "ZTF bands. Each chip has the color of its points, the same as the band's in LSST.") }}
+  {{ ui.label("ZTF", "ZTF bands, drawn as squares. Each chip has the color of its points, the same as the band's in LSST.") }}
   <div class="lc-ctl">
+    {{ marker("square", "ZTF") }}
     {% for b in ['g','r','i'] %}{{ band_chip("bands.ztf[]", "ztf", b, b in config.bands.ztf) }}{% endfor %}
   </div>
 </div>
 
 <div class="lc-row">
-  {{ ui.label("LSST", "LSST bands. Each chip has the color of its points, the same as the band's in ZTF.") }}
+  {{ ui.label("LSST", "LSST bands, drawn as circles. Each chip has the color of its points, the same as the band's in ZTF.") }}
   <div class="lc-ctl">
+    {{ marker("circle", "LSST") }}
     {% for b in ['u','g','r','i','z','y'] %}{{ band_chip("bands.lsst[]", "lsst", b, b in config.bands.lsst) }}{% endfor %}
   </div>
 </div>
 
 <!-- ZTF DR bands (shown only when external sources are on) -->
 <div class="lc-row ztf-dr-bands-row {% if not config.external_sources.enabled %}tw-hidden{% endif %}">
-  {{ ui.label("ZTF DR", "ZTF Data Release bands.") }}
+  {{ ui.label("ZTF DR", "ZTF Data Release bands, drawn as small faint squares.") }}
   <div class="lc-ctl">
+    {{ marker("faintSquare", "ZTF DR") }}
     {% for b in ['g','r','i'] %}{{ band_chip("bands.ztf_dr[]", "ztf dr", b, b in config.bands.ztf_dr) }}{% endfor %}
   </div>
 </div>
 
 <div class="lc-row">
-  {{ ui.label("Type", "Detections, limiting magnitudes and forced photometry. Color is the band and the marker the survey. Detections are filled squares for ZTF and circles for LSST; forced photometry is a hollow triangle, pointing down for ZTF and up for LSST; limiting magnitudes are filled faint triangles.") }}
+  {{ ui.label("Type", "Detections, limiting magnitudes and forced photometry. Color is the band, the shape the survey (next to each survey's bands) and the fill the type: detections are filled, forced photometry is hollow, and limiting magnitudes are faint triangles.") }}
   <div class="lc-ctl">
-    {{ type_chip("detections", "det", 'detections' in config.data_types, [("square", "ZTF"), ("circle", "LSST")]) }}
-    {{ type_chip("non_detections", "lim. mag", 'non_detections' in config.data_types, [("triangle", "ZTF")]) }}
-    {{ type_chip("forced_photometry", "f. phot", 'forced_photometry' in config.data_types, [("openTriangleDown", "ZTF"), ("openTriangleUp", "LSST")]) }}
+    {{ type_chip("detections", "det", 'detections' in config.data_types, 'roundRect') }}
+    {{ type_chip("non_detections", "lim. mag", 'non_detections' in config.data_types, 'triangle') }}
+    {{ type_chip("forced_photometry", "f. phot", 'forced_photometry' in config.data_types, 'openRoundRect') }}
   </div>
 </div>
