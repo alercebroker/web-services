@@ -6,8 +6,8 @@
   survey and band, and in the view (Mag/Flux, Diff/Total) the user chose. Members start
   checked, nearby objects unchecked. Values are "survey:oid" (see group_service.GroupObject.key).
   Kept compact for the side panel: one line per object, a second line with the pair's score and distance and
-  the object's detections under "Details", a scroll past about 8 members, the section folded when the object
-  is alone, and the nearby objects always folded.
+  the object's detections under "Details", a scroll past about 8 members, and the section and the nearby
+  objects folded until opened.
 #}
 {% macro object_row(obj, checked) %}
 <label class="lc-obj{% if obj.is_self %} lc-obj-self{% endif %}"
@@ -37,7 +37,7 @@
 {% endmacro %}
 
 {% set others = group.members | length - 1 %}
-<details id="group-panel" class="lc-section lc-group-off" {% if others > 0 %}open{% endif %}>
+<details id="group-panel" class="lc-section lc-group-off">
   <summary>
     <span class="lc-title" data-tip="Objects the association links to this one: other detections of the same astrophysical source, in this or another survey. They are drawn darker and translucent.{% if group.group_id is not none %} Group {{ group.group_id }}, version {{ group.group_version }}.{% endif %}">Associated objects</span>
     <span class="lc-muted">{{ others + 1 }} object{{ 's' if others else '' }}</span>

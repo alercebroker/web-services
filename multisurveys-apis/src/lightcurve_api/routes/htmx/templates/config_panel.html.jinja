@@ -6,8 +6,6 @@
 -->
 <form id="config-form" autocomplete="off">
 
-  {% if group %}{% include "group_panel.html.jinja" %}{% endif %}
-
   <div class="lc-section">
     {% include "band_toggles.html.jinja" %}
   </div>
@@ -65,6 +63,8 @@
       </div>
     </div>
   </div>
+
+  {% if group %}{% include "group_panel.html.jinja" %}{% endif %}
 
   <div class="lc-section">
     <a href="{{ API_URL }}/htmx/download?oid={{ config.oid }}&survey_id={{ config.survey_id }}" class="lc-btn lc-btn-block" download>
