@@ -36,8 +36,14 @@ let periodUserModified = false;
 // Guard so programmatic period updates (applyBestCandidatePeriod) don't trip the
 // user-modified flag via the form's input/change handlers.
 let settingPeriodProgrammatically = false;
-// ZTF Data-Release detections loaded on demand (external sources feature).
-let drDetections = [];
+// ZTF Data Release detections of every DR object near this one: fetched once, the first time the ZTF DR switch is
+// turned on, and kept while the switch goes off and on (loadDrDetections). null until then.
+let drDetections = null;
+let drLoading = false;
+// The DR objects chosen in the picker (its "Ok"), as strings; null draws them all.
+let drSelected = null;
+// The picker's fetch (loadDrPicker), once per object: a promise that settles when its HTML is in place.
+let drPickerLoad = null;
 // Object group (association): the members and nearby objects listed in the config panel, or null.
 let groupInfo = null;
 // Photometry of other objects of the group, fetched on demand: key "survey:oid" → { detections, forcedPhotometry }.
@@ -64,7 +70,10 @@ function loadState() {
     periodogramStatus             = null;
     periodUserModified            = false;
     settingPeriodProgrammatically = false;
-    drDetections                  = [];
+    drDetections                  = null;
+    drLoading                     = false;
+    drSelected                    = null;
+    drPickerLoad                  = null;
     groupInfo                     = data.group ?? null;
     groupPhot                     = new Map();
     groupLoading                  = new Set();
@@ -270,8 +279,13 @@ function drawnDetections(cfg) {
     return [
         ...rawDetections,
         ...groupPoints('detections', cfg),
-        ...(cfg.external_sources?.enabled ? drDetections : []),
+        ...(cfg.external_sources?.enabled ? drawnDr() : []),
     ];
+}
+
+function drawnDr() {
+    if (!drDetections) return [];
+    return drSelected ? drDetections.filter(d => drSelected.has(String(d.objectid))) : drDetections;
 }
 
 function drawnForcedPhotometry(cfg) {
@@ -936,31 +950,67 @@ async function loadGroupPhotometry() {
     }
 }
 
-// ─── External sources: load ZTF DR detections via fetch ──────────────────────
-/**
- * Called by the "Ok" button in the external-sources picker dialog.
- * Fetches ZTF DR detections from the server and adds them to the local pool.
- */
-window.lcApplyDrSources = async function (form) {
-    const selected = [...form.querySelectorAll('[name="external_sources.selected_objects[]"]:checked')]
-        .map(el => el.value);
-
+// ─── ZTF DR: fetch the detections once, choose objects locally ───────────────
+// Every DR object near this one comes in one request (the DR API answers by position); the picker then only filters
+// what is already loaded. A failure leaves the DR out, and the next time the switch is turned on tries again.
+async function loadDrDetections() {
+    if (drDetections || drLoading) return;
+    drLoading = true;
+    updateChartStatus();
+    const generation = loadGeneration;
     try {
-        const apiUrl = window.__LC_DATA__.apiUrl;
-        const ra     = config.meanra;
-        const dec    = config.meandec;
-        const url    = `${apiUrl}/htmx/dr_detections?ra=${ra}&dec=${dec}&oids=${selected.join(',')}`;
-        const resp   = await fetch(url);
-        if (!resp.ok) throw new Error(`DR fetch failed: ${resp.status}`);
-        drDetections = await resp.json();
+        const resp = await fetch(apiUrl('/htmx/dr_detections', viewedPosition()));
+        if (!resp.ok) throw new Error(`ZTF DR detections: ${resp.status}`);
+        const data = await resp.json();
+        if (generation === loadGeneration) drDetections = data;
     } catch (e) {
         console.error('Failed to load ZTF DR detections:', e);
-        drDetections = [];
+    } finally {
+        if (generation === loadGeneration) {
+            drLoading = false;
+            refreshStatus();
+            updateChart();
+        }
     }
+}
 
-    // Dismiss the picker overlay.
+// The picker of DR objects, fetched along with the detections when the switch is first turned on (or on the first
+// click of its filter button), so it's usually ready before it's asked for. A failure lets the next click try again.
+function loadDrPicker() {
+    if (drPickerLoad) return drPickerLoad;
+    const generation = loadGeneration;
+    const url = apiUrl('/htmx/external_sources', {
+        oid: config.oid, survey_id: config.survey_id, meanra: config.meanra, meandec: config.meandec,
+    });
+    drPickerLoad = fetch(url)
+        .then(resp => { if (!resp.ok) throw new Error(`ZTF DR picker: ${resp.status}`); return resp.text(); })
+        .then(html => {
+            if (generation === loadGeneration) document.getElementById('dr-picker-container').innerHTML = html;
+        })
+        .catch(e => { console.error('Failed to load the ZTF DR picker:', e); drPickerLoad = null; });
+    return drPickerLoad;
+}
+
+// The filter button: opens the picker, waiting for it if it's still on its way, with its checkboxes set to what is
+// drawn, so closing it without "Ok" discards the changes.
+window.lcOpenDrPicker = async function (button) {
+    button.setAttribute('aria-busy', 'true');
+    await loadDrPicker();
+    button.removeAttribute('aria-busy');
+    const container = document.getElementById('dr-picker-container');
+    if (!container?.querySelector('#dr-table')) return;
+    for (const el of container.querySelectorAll('[name="external_sources.selected_objects[]"]')) {
+        el.checked = !drSelected || drSelected.has(el.value);
+    }
+    container.classList.remove('tw-hidden');
+};
+
+// The picker's "Ok": draw only the checked DR objects.
+window.lcApplyDrSources = function (form) {
+    const boxes   = [...form.querySelectorAll('[name="external_sources.selected_objects[]"]')];
+    const checked = boxes.filter(el => el.checked).map(el => el.value);
+    drSelected = checked.length === boxes.length ? null : new Set(checked);
     document.getElementById('dr-picker-container')?.classList.add('tw-hidden');
-
     updateChart();
 };
 
@@ -1072,6 +1122,7 @@ function updateChartStatus() {
     if (!el) return;
     const messages = [];
     if (groupLoading.size) messages.push(`Loading ${plural(groupLoading.size, 'other object')}…`);
+    if (drLoading && config.external_sources?.enabled) messages.push('Loading ZTF DR…');
     if (config.fold && periodogramLoading && rawPeriodogram?.periods?.length) messages.push('Recomputing the period…');
     el.textContent = messages.join(' · ');
     el.classList.toggle('tw-hidden', !messages.length);
@@ -1209,7 +1260,6 @@ function init() {
 
     // Debounce continuous inputs (sliders) slightly to avoid rebuilding on every tick.
     let debounceTimer = null;
-    let prevExtEnabled       = config.external_sources?.enabled ?? false;
     let prevPeriodogramEnabled = config.periodogram_enabled;
     let prevFold             = config.fold;
 
@@ -1249,18 +1299,12 @@ function init() {
         if (pdNow && !prevPeriodogramEnabled) loadPeriodogram();
         prevPeriodogramEnabled = pdNow;
 
-        const extNow = config.external_sources?.enabled ?? false;
-        if (extNow && !prevExtEnabled) {
-            // Auto-load all DR detections immediately (no picker required).
-            const apiUrl = window.__LC_DATA__.apiUrl;
-            fetch(`${apiUrl}/htmx/dr_detections?ra=${config.meanra}&dec=${config.meandec}&oids=`)
-                .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-                .then(data => { drDetections = data; updateChart(); })
-                .catch(e => console.error('DR auto-load failed:', e));
-        } else if (!extNow && prevExtEnabled) {
-            drDetections = [];
+        if (config.external_sources?.enabled) {
+            loadDrDetections();
+            loadDrPicker();
         }
-        prevExtEnabled = extNow;
+        // The status badge also covers the DR: turning it off hides its "Loading", turning it on shows it again.
+        if (e?.target?.name === 'external_sources.enabled') updateChartStatus();
 
         if (e?.target?.name === 'group.objects[]' || e?.target?.name === 'group.enabled') loadGroupPhotometry();
     }

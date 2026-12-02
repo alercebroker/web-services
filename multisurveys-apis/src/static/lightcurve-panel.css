@@ -600,8 +600,14 @@
     text-decoration: underline;
 }
 
-#main-app .lc-pulse {
+#main-app .lc-pulse,
+#main-app .lc-btn[aria-busy="true"] {
     animation: lc-pulse 1.5s ease-in-out infinite;
+}
+
+/* A button waiting for what it opens, e.g. the ZTF DR picker still on its way */
+#main-app .lc-btn[aria-busy="true"] {
+    cursor: progress;
 }
 
 @keyframes lc-pulse {
