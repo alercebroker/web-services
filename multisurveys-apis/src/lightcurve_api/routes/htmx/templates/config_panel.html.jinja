@@ -32,11 +32,7 @@
           class="lc-btn lc-btn-outline lc-btn-icon"
           aria-label="Filter external sources"
           data-tip="Choose which ZTF Data Release objects to show"
-          hx-get="{{ API_URL }}/htmx/external_sources"
-          hx-target="#dr-picker-container"
-          hx-swap="innerHTML"
-          hx-on::after-request="document.getElementById('dr-picker-container').classList.remove('tw-hidden')"
-          hx-vals='{"oid": "{{ config.oid }}", "survey_id": "{{ config.survey_id }}", "meanra": {{ config.meanra }}, "meandec": {{ config.meandec }}}'
+          onclick="lcOpenDrPicker()"
         >
           <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.707A1 1 0 013 7V4z"></path>

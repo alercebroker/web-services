@@ -1,6 +1,5 @@
 from datetime import date
 
-import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from toolz import curry, pipe
@@ -16,10 +15,10 @@ from lightcurve_api.models.periodogram import NoPeriodError, Periodogram
 from lightcurve_api.services.lightcurve_plot_service import (
     service as lightcurve_plot_service,
 )
-from lightcurve_api.services import group_service
+from lightcurve_api.services import dr_group_search, group_service
 from lightcurve_api.services.lightcurve_plot_service.result import Result
 from lightcurve_api.services.lightcurve_plot_service.service import get_periodogram_data
-from lightcurve_api.services.parsers import parse_ztf_dr_detection
+from lightcurve_api.services.parsers import parse_ztf_dr_detection, parse_ztf_dr_object
 
 from .parsers import (
     ConfigState,
@@ -136,10 +135,26 @@ def periodogram(
 
 
 @router.get("/external_sources", response_class=HTMLResponse)
-def external_sources(request: Request, oid: str, survey_id: Survey, meanra: float = None, meandec: float = None):
-    """Return an HTML picker of nearby ZTF DR objects for the external-sources feature."""
+def external_sources(
+    request: Request,
+    oid: str,
+    survey_id: Survey,
+    db: db_dependency,
+    meanra: float = None,
+    meandec: float = None,
+    objects: str = "",
+    dr_mode: dr_group_search.DrMode = "each",
+):
+    """Return an HTML picker of nearby ZTF DR objects for the external-sources feature.
+
+    ``objects`` are the group members drawn on the light curve (``ztf:<oid>,lsst:<oid>``): the release is searched
+    around the viewed object and each of them, merged by release id (``dr_mode=each``), or once around their
+    centre (``dr_mode=centre``). Empty: the viewed object only.
+    """
     if meanra is None or meandec is None:
         raise ValueError("meanra and meandec are required")  # answered as 400 by the central handler
+    points, n_drawn = dr_group_search.drawn_search_points(oid, survey_id, meanra, meandec, objects, db.session, dr_mode)
+    found = dr_group_search.search(points)
     config_state = ConfigState(
         oid=oid,
         survey_id=survey_id,
@@ -147,33 +162,46 @@ def external_sources(request: Request, oid: str, survey_id: Survey, meanra: floa
         meandec=meandec,
         external_sources={"enabled": True},
     )
-    result = lightcurve_plot_service.get_ztf_dr_objects(
-        config_state,
-        [],
-        [],
-        [],
-    )
+    config_state.external_sources.objects.extend(parse_ztf_dr_object([f.raw for f in found]))
     return templates.TemplateResponse(
         request=request,
         name="external_sources.html.jinja",
-        context={"request": request, "config_state": result.config_state},
+        context={
+            "request": request,
+            "config_state": config_state,
+            "near": {str(f.raw["_id"]): f.closest for f in found},
+            "n_drawn": n_drawn,
+            "n_cones": len(points),
+            "objects": objects,
+            "dr_mode": dr_mode,
+        },
     )
 
 
 @router.get("/dr_detections", response_class=JSONResponse)
-def dr_detections(ra: float, dec: float, oids: str = ""):
+def dr_detections(
+    ra: float,
+    dec: float,
+    db: db_dependency,
+    oids: str = "",
+    oid: str | None = None,
+    survey_id: Survey | None = None,
+    objects: str = "",
+    dr_mode: dr_group_search.DrMode = "each",
+):
     """Return ZTF DR detections as JSON for the given sky coordinates.
 
     Called by lightcurve-app.js when the user confirms an external-sources selection.
     ``oids`` is a comma-separated list of ZTF DR object IDs to include; if empty,
-    all objects within the search radius are returned.
+    all objects within the search radius are returned. With ``oid``, ``survey_id`` and ``objects`` (the group
+    members drawn on the light curve), the release is also searched around each member, merged by release id.
     """
     selected = [o.strip() for o in oids.split(",") if o.strip()] if oids else []
-    with httpx.Client() as client:
-        raw = client.get(
-            "https://api.alerce.online/ztf/dr/v1/light_curve/",
-            params={"ra": ra, "dec": dec, "radius": 1.5},
-        ).json()
+    if oid is not None and survey_id is not None:
+        points, _ = dr_group_search.drawn_search_points(oid, survey_id, ra, dec, objects, db.session, dr_mode)
+    else:
+        points = [dr_group_search.SearchPoint("object", ra, dec)]
+    raw = [f.raw for f in dr_group_search.search(points)]
     detections = parse_ztf_dr_detection(raw, selected)
     # hmjd is already heliocentric: bjd_tdb_times adds only the Sun's offset from the barycentre
     times, _ = bjd_tdb_times(detections, [], ra, dec)
