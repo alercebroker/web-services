@@ -215,6 +215,17 @@
     display: inline-flex;
   }
 
+  /* The probability slider takes the room left in its row (at the browser's default width it overflowed a
+     narrow panel), and moves to a line of its own when that room is under 120px, too short to aim at. */
+  #probability_container{
+    flex-wrap: wrap;
+  }
+
+  #prob_range{
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
   .tw-scheme-dark {
     color-scheme: dark;
   }
