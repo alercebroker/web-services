@@ -224,6 +224,11 @@ def default_echarts_options(config_state: ConfigState):
     }
 
 
+def _id_for_js(value: int | None) -> str | None:
+    """An id as a string: the browser reads JSON numbers as doubles, which round LSST ids (about 3e17, past 2**53)."""
+    return None if value is None else str(value)
+
+
 def detection_plot_record(det: BaseDetection, bjd_tdb: float | None = None) -> dict:
     """Compact, render-ready record for one detection.
 
@@ -236,7 +241,7 @@ def detection_plot_record(det: BaseDetection, bjd_tdb: float | None = None) -> d
         "survey_id": det.survey_id,
         "band": det.band_name(),
         "mjd": det.mjd,
-        "measurement_id": getattr(det, "measurement_id", None),
+        "measurement_id": _id_for_js(getattr(det, "measurement_id", None)),
         "objectid": getattr(det, "objectid", None),
         "field": getattr(det, "field", None),
         "variants": det.plot_variants(),
@@ -250,7 +255,7 @@ def forced_photometry_plot_record(fphot: BaseForcedPhotometry, bjd_tdb: float | 
         "survey_id": fphot.survey_id,
         "band": fphot.band_name(),
         "mjd": fphot.mjd,
-        "measurement_id": getattr(fphot, "measurement_id", None),
+        "measurement_id": _id_for_js(getattr(fphot, "measurement_id", None)),
         "field": getattr(fphot, "field", None),
         "variants": fphot.plot_variants(),
         "bjd_tdb": bjd_tdb,
