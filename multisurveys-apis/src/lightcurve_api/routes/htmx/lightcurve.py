@@ -15,7 +15,8 @@ from lightcurve_api.models.periodogram import NoPeriodError, Periodogram
 from lightcurve_api.services.lightcurve_plot_service import (
     service as lightcurve_plot_service,
 )
-from lightcurve_api.services import gaia_motion, group_service, ztf_dr
+from lightcurve_api.services import gaia_motion, group_service, multi_object, ztf_dr
+from lightcurve_api.services.jinja_tools import mjd_to_date
 from lightcurve_api.services.lightcurve_plot_service.result import Result
 from lightcurve_api.services.lightcurve_plot_service.service import get_periodogram_data
 from lightcurve_api.services.parsers import parse_ztf_dr_detection
@@ -29,7 +30,7 @@ router = APIRouter(prefix="/htmx")
 templates = html_templates("src/lightcurve_api/routes/htmx/templates")
 
 configure_templates(templates, "http://localhost:8001")
-templates.env.filters["mjd_date"] = group_service.mjd_to_date
+templates.env.filters["mjd_date"] = mjd_to_date
 
 
 @router.get("/lightcurve", response_class=HTMLResponse)
@@ -108,7 +109,7 @@ def group_photometry(objects: str, db: db_dependency, ra: float | None = None, d
     members shown by default and for each nearby object the user turns on. ``ra``/``dec``, the viewed object's
     mean position, give the records' ``bjd_tdb`` the same sky position as the viewed object's own points.
     """
-    return group_service.get_group_photometry(objects, db.session, ra, dec)
+    return multi_object.get_group_photometry(objects, db.session, ra, dec)
 
 
 @router.get("/sky_positions", response_class=JSONResponse)
@@ -117,7 +118,7 @@ def sky_positions(objects: str, db: db_dependency):
     shows every detection instead of each object's mean position: ``{"<survey>:<oid>": [[mjd, ra, dec, band], ...]}``,
     oldest first. ``objects`` as in /htmx/group_photometry, at most 20. Called by lightcurve-app.js when the user
     turns "Each detection" on."""
-    return group_service.get_sky_positions(objects, db.session)
+    return multi_object.get_sky_positions(objects, db.session)
 
 
 @router.get("/periodogram", response_class=JSONResponse)
@@ -141,7 +142,7 @@ def periodogram(
     the periodogram.
     """
     viewed = (survey_id.lower(), parse_oid(survey_id, oid))
-    members, members_fp = group_service.load_photometry(objects, db.session, exclude=viewed)
+    members, members_fp = multi_object.load_photometry(objects, db.session, exclude=viewed)
     pd = get_periodogram_data(oid, survey_id, db.session, ra, dec, members, members_fp)
     payload = pd.model_dump()
     try:

@@ -90,8 +90,9 @@ How it is served:
   those others (two more statements per survey).
 
 Code: the switch in `src/core/association.py`, models in `src/core/repository/association_models.py` (the
-tables aren't in db-plugins yet), queries in
-`src/core/repository/queries/association.py`, logic in `src/lightcurve_api/services/group_service.py`, panel in
+tables aren't in db-plugins yet), queries in `src/core/repository/queries/association.py`, who is in the group in
+`src/lightcurve_api/services/group_service.py`, the photometry and sky positions of several objects in
+`src/lightcurve_api/services/multi_object.py`, panel in
 `src/lightcurve_api/routes/htmx/templates/sources_panel.html.jinja` (its ZTF DR rows: `dr_rows.html.jinja`, from
 `GET /htmx/external_sources`).
 
