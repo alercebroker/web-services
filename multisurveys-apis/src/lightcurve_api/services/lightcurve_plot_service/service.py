@@ -25,7 +25,7 @@ from lightcurve_api.models.lightcurve_item import (
 )
 from lightcurve_api.models.non_detections import ZtfNonDetectionsCsv
 from lightcurve_api.routes.htmx.parsers import ConfigState
-from lightcurve_api.services.parsers import parse_ztf_dr_detection, parse_ztf_dr_object, _parse_object_common
+from lightcurve_api.services.parsers import parse_ztf_dr_detection, _parse_object_common
 from lightcurve_api.services.period.service import compute_periodogram
 
 from ..conesearch.conesearch import conesearch_oid_lightcurve
@@ -692,45 +692,6 @@ def set_chart_options_external_sources(result: Result) -> Result:
             )
         )
 
-    return result
-
-
-def get_ztf_dr_objects(
-    config_state: ConfigState,
-    detections: list[BaseDetection],
-    non_detections: list[BaseNonDetection],
-    forced_photometry: list[BaseForcedPhotometry],
-) -> Result:
-    result = Result(
-        {},
-        Lightcurve(
-            detections=detections,
-            non_detections=non_detections,
-            forced_photometry=forced_photometry,
-        ),
-        config_state=validate_config_state(config_state),
-        periodogram=Periodogram(periods=[], scores=[], best_periods_index=[], best_periods=[]),
-    )
-
-    # Accept coordinates from config_state even when detections list is empty
-    # (browser-side rendering no longer sends detection data to this endpoint).
-    meanra = result.config_state.meanra
-    meandec = result.config_state.meandec
-
-    if meanra is None or meandec is None:
-        if len(result.lightcurve.detections) == 0:
-            return result
-
-    with httpx.Client() as client:
-        result.config_state.external_sources.objects.extend(
-            pipe(
-                client.get(
-                    "https://api.alerce.online/ztf/dr/v1/light_curve/",
-                    params={"ra": meanra, "dec": meandec, "radius": 1.5},
-                ).json(),
-                parse_ztf_dr_object,
-            )
-        )
     return result
 
 
