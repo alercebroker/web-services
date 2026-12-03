@@ -75,7 +75,7 @@ db-plugins: the pipeline uses that library and needs atomic multi-statement writ
 
 ## Object groups (association) are behind `ASSOCIATION_SCHEMA`
 
-The light curve's group panel, the Aladin markers and the results table's "Also seen as" column read the
+The light curve's panel "Other light curves" and the results table's "Also seen as" column read the
 association tables, which aren't in db-plugins yet: their models live in
 [`core/repository/association_models.py`](src/core/repository/association_models.py). The switch and the shared
 helpers are in [`core/association.py`](src/core/association.py): `ASSOCIATION_SCHEMA` is read once at import,

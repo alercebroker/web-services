@@ -44,17 +44,22 @@ surveys. Pairs of objects get a score, and objects linked by pairs that score at
 form a group. Where it is enabled:
 
 - The light curve widget lists the viewed object's group, and a few nearby objects that scored below the
-  threshold, and can draw their photometry next to the object's own, on demand.
+  threshold, and can draw their photometry next to the object's own, on demand. They share the panel "Other light
+  curves" with the ZTF Data Release objects within 1.5″: one list, one "Show on the light curve" switch and one sky
+  plot of their offsets. The panel starts folded, at the bottom of the side panel (the astronomers asked that other
+  objects never come before the object's own light curve), and its ZTF DR rows are only searched when it's opened.
+  The ZTF DR is searched around this object only, whatever is drawn.
+  Without `ASSOCIATION_SCHEMA` the panel lists this object and the ZTF DR rows.
 - With Fold on, the period is searched on the objects drawn. Each survey's bands are bands of their own in the
   periodogram, and when the search mixes surveys, magnitude errors below 0.03 are raised to 0.03, so LSST's very
   small errors don't outweigh ZTF's points.
-- The Aladin panel marks the group's other members, and the website's results table gets an "Also seen as"
-  column.
+- The website's results table gets an "Also seen as" column. The Aladin panel doesn't mark the group: the sky plot
+  of "Other light curves" shows where its members are.
 
 It is only enabled where `ASSOCIATION_SCHEMA` names the schema that holds the association tables. Nothing else
 changes otherwise, and if the group lookup fails the widget still shows the object on its own. To try it
-locally, add the variable to the light curve API's entry in `config.yaml`, and to the Aladin API's for the
-markers:
+locally, add the variable to the light curve API's entry in `config.yaml`, and to the object API's for the
+"Also seen as" column:
 
 ```yaml
   lightcurve_api:
@@ -70,14 +75,15 @@ How it is served:
   strings, because these ids don't fit in a JavaScript number.
 - `GET /htmx/group_photometry?objects=ztf:<oid>,lsst:<oid>` returns the detections and forced photometry of up
   to 20 objects, each record tagged with its `oid`. The widget calls it when the group is turned on, for the
-  checked objects, and again for each object checked afterwards, as it does for the ZTF data release overlay.
+  checked objects, and again for each object checked afterwards.
 - `GET /htmx/periodogram?oid=…&survey_id=…&objects=ztf:<oid>,lsst:<oid>` searches the period on the object and
   those others (two more statements per survey).
 
 Code: the switch in `src/core/association.py`, models in `src/core/repository/association_models.py` (the
 tables aren't in db-plugins yet), queries in
 `src/core/repository/queries/association.py`, logic in `src/lightcurve_api/services/group_service.py`, panel in
-`src/lightcurve_api/routes/htmx/templates/group_panel.html.jinja`.
+`src/lightcurve_api/routes/htmx/templates/sources_panel.html.jinja` (its ZTF DR rows: `dr_rows.html.jinja`, from
+`GET /htmx/external_sources`).
 
 To see it in the Explorer, run the Explorer locally with its light curve API pointing at this API
 (`LIGHTCURVE_API_BASE_URL`, e.g. `http://localhost:8001/` with the example config above) and its other API URLs at any running instance.

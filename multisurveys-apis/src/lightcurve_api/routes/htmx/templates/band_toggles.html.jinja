@@ -33,6 +33,13 @@
 </label>
 {%- endmacro %}
 
+{#
+  A survey's row shows only when there is something of it to draw: this object, or another object the panel
+  "Other light curves" lists (`surveys`, from the route). The ZTF DR row shows while ZTF DR objects are drawn
+  (lightcurve-app.js, updateVisibility); which ones is chosen in that panel.
+#}
+{% set surveys = surveys if surveys is defined else ['ztf', 'lsst'] %}
+{% if 'ztf' in surveys %}
 <div class="lc-row">
   {{ ui.label("ZTF", "ZTF bands, drawn as squares. Each chip has the color of its points, the same as the band's in LSST.") }}
   <div class="lc-ctl">
@@ -40,7 +47,9 @@
     {% for b in ['g','r','i'] %}{{ band_chip("bands.ztf[]", "ztf", b, b in config.bands.ztf) }}{% endfor %}
   </div>
 </div>
+{% endif %}
 
+{% if 'lsst' in surveys %}
 <div class="lc-row">
   {{ ui.label("LSST", "LSST bands, drawn as circles. Each chip has the color of its points, the same as the band's in ZTF.") }}
   <div class="lc-ctl">
@@ -48,27 +57,13 @@
     {% for b in ['u','g','r','i','z','y'] %}{{ band_chip("bands.lsst[]", "lsst", b, b in config.bands.lsst) }}{% endfor %}
   </div>
 </div>
+{% endif %}
 
-<!-- ZTF Data Release: a source of points like a survey, with its switch and object picker; its bands show while it's on -->
-<div class="lc-row">
-  {{ ui.label("ZTF DR", "ZTF Data Release 24: the photometry of the ZTF DR objects near this one, drawn as small faint squares. Choose which objects with the filter button.") }}
+<div id="ztf-dr-band-row" class="lc-row tw-hidden">
+  {{ ui.label("ZTF DR", "ZTF Data Release 24 bands, drawn as small faint squares. Choose the ZTF DR objects under Other light curves.") }}
   <div class="lc-ctl">
     {{ marker("faintSquare", "ZTF DR") }}
-    {{ ui.switch("external_sources.enabled", config.external_sources.enabled) }}
-    <button
-      type="button"
-      class="lc-btn lc-btn-outline lc-btn-icon"
-      aria-label="Choose ZTF DR objects"
-      data-tip="Choose which ZTF Data Release objects to show"
-      onclick="lcOpenDrPicker(this)"
-    >
-      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.707A1 1 0 013 7V4z"></path>
-      </svg>
-    </button>
-    <span class="lc-ctl ztf-dr-bands {% if not config.external_sources.enabled %}tw-hidden{% endif %}">
-      {% for b in ['g','r','i'] %}{{ band_chip("bands.ztf_dr[]", "ztf dr", b, b in config.bands.ztf_dr) }}{% endfor %}
-    </span>
+    {% for b in ['g','r','i'] %}{{ band_chip("bands.ztf_dr[]", "ztf dr", b, b in config.bands.ztf_dr) }}{% endfor %}
   </div>
 </div>
 

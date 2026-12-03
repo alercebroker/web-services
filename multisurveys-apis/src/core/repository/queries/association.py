@@ -70,8 +70,8 @@ def get_group_neighbourhood(session_factory: SessionFactory, oid: int, sid: int)
     The neighbourhood is the object, the other members of its group, and every object paired with a member. One
     row per object of the neighbourhood and pair with that object on its ``a`` side, so each pair comes once:
 
-    - the object: ``oid``, ``sid``, ``is_member``, and its ``n_det``, ``firstmjd`` and ``lastmjd`` (None when it
-      isn't in the object table);
+    - the object: ``oid``, ``sid``, ``is_member``, and its ``n_det``, ``firstmjd``, ``lastmjd``, ``meanra`` and
+      ``meandec`` (None when it isn't in the object table);
     - the pair: ``oid_a``, ``sid_a``, ``oid_b``, ``sid_b``, ``dist``, ``score`` (None when the object has no pair
       on its ``a`` side);
     - on every row, the group's ``group_id`` and ``group_version`` (None without a group) and the
@@ -128,6 +128,8 @@ def get_group_neighbourhood(session_factory: SessionFactory, oid: int, sid: int)
             Object.n_det,
             Object.firstmjd,
             Object.lastmjd,
+            Object.meanra,
+            Object.meandec,
             pairs.c.oid_a,
             pairs.c.sid_a,
             pairs.c.oid_b,
@@ -145,21 +147,6 @@ def get_group_neighbourhood(session_factory: SessionFactory, oid: int, sid: int)
         .outerjoin(member, and_(member.c.oid == nodes.c.oid, member.c.sid == nodes.c.sid))
         .outerjoin(Object, and_(Object.oid == nodes.c.oid, Object.sid == nodes.c.sid))
         .outerjoin(pairs, and_(pairs.c.oid_a == nodes.c.oid, pairs.c.sid_a == nodes.c.sid))
-    )
-    with session_factory() as session:
-        return session.execute(stmt).all()
-
-
-def get_object_positions(session_factory: SessionFactory, objects: Iterable[tuple[int, int]]) -> list[Row]:
-    """Mean positions of the given objects (``(oid, sid)`` pairs), for the ZTF data release search.
-
-    One row per object found: ``oid``, ``sid``, ``meanra``, ``meandec``. One statement.
-    """
-    objects = list(objects)
-    if not objects:
-        return []
-    stmt = select(Object.oid, Object.sid, Object.meanra, Object.meandec).where(
-        tuple_(Object.oid, Object.sid).in_(objects)
     )
     with session_factory() as session:
         return session.execute(stmt).all()

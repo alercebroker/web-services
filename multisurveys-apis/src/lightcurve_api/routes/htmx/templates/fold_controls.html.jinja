@@ -3,14 +3,17 @@
   Period controls. The ‹ › and « » buttons (and the arrow keys in the period box, Shift for the larger step)
   change the period by a step sized to the light curve's time span, so each click slides the fold the same
   fraction of a cycle at any period: see lightcurve-app.js, nudgePeriod.
+  Everything but the switch (class lc-fold-detail) shows only while Fold is on (lightcurve-app.js, updateVisibility).
 #}
+{% set hidden = "" if config.fold else " tw-hidden" %}
 <div class="lc-row">
   {{ ui.label("Fold", "The period folded light curve, where time is transformed to time modulo the period (phase). Period is computed automatically when you enable Fold.") }}
   <div class="lc-ctl lc-ctl-nowrap">
     {{ ui.switch("fold", config.fold) }}
-    <input name="period" value="{{config.period}}" class="lc-input lc-period-input lc-push-right" aria-label="Period (days)" data-tip="Period, in days. The up and down arrow keys change it a little, with Shift a little more.">
+    <input name="period" value="{{config.period}}" class="lc-input lc-period-input lc-push-right lc-fold-detail{{ hidden }}" aria-label="Period (days)" data-tip="Period, in days. The up and down arrow keys change it a little, with Shift a little more.">
   </div>
 </div>
+<div class="lc-fold-details lc-fold-detail{{ hidden }}">
 <div class="lc-row">
   <span class="lc-label"></span>
   <div class="lc-ctl lc-period-steps">
@@ -37,4 +40,5 @@
     <button type="button" id="period-recompute" class="lc-action tw-hidden"
             data-tip="Search the period again on the detections of this object and of the associated objects drawn now. Each survey's bands are searched as bands of their own, so offsets between surveys don't hide the period.">Recompute</button>
   </div>
+</div>
 </div>

@@ -1,0 +1,97 @@
+{% import 'toggle.html.jinja' as ui %}
+{#
+  "Other light curves": everything that can be drawn next to this object's own photometry, in one list with one switch
+  and one sky plot. Three kinds of rows, alike on purpose:
+  - the objects the association links to this one (members of its group), ticked;
+  - nearby objects that scored below the threshold, unticked;
+  - the ZTF Data Release objects within 1.5″ (dr_rows.html.jinja), fetched when the panel is first opened, unticked.
+  The first two exist only where ASSOCIATION_SCHEMA is set; without it the list is this object and the ZTF DR.
+  The panel starts folded: the astronomers asked that other objects never come before the object's own light curve.
+  Nothing is drawn until "Show on the light curve" is on; lightcurve-app.js then fetches the ticked objects'
+  photometry and draws it darker and translucent, in the colors and markers of its survey and band. Values of the
+  group rows are "survey:oid" (see group_service.GroupObject.key); every row's data-key names its dot on the sky plot.
+#}
+{% macro object_row(obj, checked) %}
+<label class="lc-obj{% if obj.is_self %} lc-obj-self{% endif %}" data-key="{{ 'self' if obj.is_self else obj.key }}"
+       data-tip="{{ obj.survey_id | upper }} {{ obj.oid }}{% if obj.is_self %}: this object{% endif %}">
+  {% if obj.is_self %}
+  <input type="checkbox" checked disabled>
+  {% else %}
+  <input type="checkbox" name="group.objects[]" value="{{ obj.key }}" {% if checked %}checked{% endif %} disabled>
+  {% endif %}
+  <span class="lc-obj-survey" data-survey="{{ obj.survey_id }}">{{ obj.survey_id | upper }}</span>
+  <span class="lc-obj-id">{{ obj.oid }}</span>
+  {% if obj.is_self %}<span class="lc-obj-score">this</span>
+  {% elif obj.score is not none %}<span class="lc-obj-score">{{ '%.2f' | format(obj.score) }}</span>{% endif %}
+  <span class="lc-obj-meta">
+    {%- if obj.score is not none -%}
+    <span data-tip="Association score of the pair, from 0 to 1. Objects linked by a score of {{ group.threshold }} or more are in the group.">score {{ '%.3f' | format(obj.score) }}</span>
+    <span data-tip="Distance between the two objects">{{ '%.2f' | format(obj.dist) }}″</span>
+    {%- endif -%}
+    {%- if obj.linked_via -%}
+    <span data-tip="This object has no pair with the one you are viewing: the score and distance are of its pair with {{ obj.linked_via }}">via {{ obj.linked_via }}</span>
+    {%- endif -%}
+    {%- if obj.n_det is not none -%}
+    <span data-tip="Number of detections">{{ obj.n_det }} det</span>
+    <span data-tip="First and last detection (MJD {{ '%.1f' | format(obj.firstmjd) }} to {{ '%.1f' | format(obj.lastmjd) }})">{{ obj.firstmjd | mjd_date }} → {{ obj.lastmjd | mjd_date }}</span>
+    {%- endif -%}
+  </span>
+</label>
+{% endmacro %}
+
+{% set others = (group.members | length - 1) if group else 0 %}
+{% set n_nearby = (group.nearby | length) if group else 0 %}
+<details id="sources-panel" class="lc-section lc-group-off">
+  <summary>
+    <span class="lc-title" data-tip="Other light curves of this source: {% if group %}the objects the association links to this one (other detections of the same source, in this or another survey{% if group.group_id is not none %}; group {{ group.group_id }}, version {{ group.group_version }}{% endif %}), nearby objects that scored lower, and {% endif %}the ZTF Data Release objects within 1.5″. Tick them and turn on Show on the light curve to draw them, darker and translucent.">Other light curves</span>
+    <span id="sources-count" class="lc-muted"
+          data-group="{{ [others ~ ' associated' if others, n_nearby ~ ' nearby' if n_nearby] | select | join(' · ') }}">{{ [others ~ ' associated' if others, n_nearby ~ ' nearby' if n_nearby] | select | join(' · ') }}</span>
+  </summary>
+
+  <div class="lc-group-bar">
+    <span class="lc-group-switch">
+      {{ ui.switch("group.enabled", False, False, "Show on the light curve", "Draw the ticked objects on the light curve, darker and translucent, in the current view.") }}
+      <!-- What the current Diff/Total view means across surveys, on hover; shown by lightcurve-app.js while other objects are drawn -->
+      <span id="group-mode-note" class="lc-hint lc-hint-info tw-hidden" tabindex="0" aria-label="What Diff and Total mean across surveys">?</span>
+    </span>
+    <button type="button" class="lc-link" data-group-details aria-expanded="false">Details</button>
+  </div>
+
+  <!-- Offsets from this object in arcseconds, east to the left: drawn by lightcurve-app.js (drawSourcesSky) -->
+  <figure class="lc-sky-wrap">
+    <div id="sources-sky" class="lc-sky" role="img" aria-label="Positions of this object and the other objects listed, offsets in arcseconds, east to the left"></div>
+    <figcaption class="lc-sky-key">
+      <span><b class="lc-sky-viewed">{{ "■" if config.survey_id | lower == "ztf" else "●" }}</b> this object</span>
+      {% if group %}<span>□ ZTF ○ LSST others</span>{% endif %}
+      <span>▪ ZTF DR, by band</span>
+      <span>◌ 1.5″ search</span>
+    </figcaption>
+  </figure>
+
+  <div id="sources-list" class="lc-objects">
+    {% if group %}
+    {{ object_row(group.members[0], True) }}
+    <div class="lc-obj-head" data-tip="Objects linked to this one by a score of {{ group.threshold }} or more: the same source, as the association sees it">Associated <span class="lc-muted">score ≥ {{ group.threshold }}</span></div>
+    {% for obj in group.members[1:] %}{{ object_row(obj, True) }}{% else %}
+    <span class="lc-muted">No other object scored {{ group.threshold }} or more.</span>
+    {% endfor %}
+    {% if group.nearby %}
+    <div class="lc-obj-head" data-tip="Objects near a member of the group whose pair scored below {{ group.threshold }}">Nearby, not associated</div>
+    {% for obj in group.nearby %}{{ object_row(obj, False) }}{% endfor %}
+    {% endif %}
+    {% else %}
+    <label class="lc-obj lc-obj-self" data-key="self" data-tip="{{ config.survey_id | upper }} {{ object_name }}: this object">
+      <input type="checkbox" checked disabled>
+      <span class="lc-obj-survey" data-survey="{{ config.survey_id | lower }}">{{ config.survey_id | upper }}</span>
+      <span class="lc-obj-id">{{ object_name }}</span>
+      <span class="lc-obj-score">this</span>
+    </label>
+    {% endif %}
+
+    <label class="lc-obj-head" data-tip="ZTF Data Release 24 objects within 1.5″ of this object. Their magnitudes are totals, so drawing them switches the view to Total.">
+      <input type="checkbox" id="dr-all" aria-label="Tick every ZTF DR object" disabled>
+      ZTF Data Release <span class="lc-muted">within 1.5″</span>
+    </label>
+    <div id="dr-rows"><span class="lc-muted lc-pulse">Searching the ZTF Data Release…</span></div>
+  </div>
+</details>

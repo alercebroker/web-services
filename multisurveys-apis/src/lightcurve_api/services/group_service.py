@@ -44,6 +44,8 @@ class GroupObject:
     n_det: int | None = None  # None: the object isn't in the object table
     firstmjd: float | None = None
     lastmjd: float | None = None
+    ra: float | None = None  # mean position, degrees: the sky plot of the panel
+    dec: float | None = None
 
     @property
     def key(self) -> str:
@@ -111,7 +113,8 @@ def build_group_info(
     ``pairs`` are rows with oid_a, sid_a, oid_b, sid_b, dist and score, each touching at least one member.
     A member that isn't paired with the viewed object directly (it joined through another member) is
     described by its strongest pair inside the group. A nearby object is described by its strongest pair
-    with any member. ``stats`` maps (oid, sid) to a row with n_det, firstmjd and lastmjd.
+    with any member. ``stats`` maps (oid, sid) to a row with n_det, firstmjd and lastmjd, and optionally meanra and
+    meandec.
     """
     stats = stats or {}
     member_set = set(members) | {self_key}
@@ -148,6 +151,7 @@ def build_group_info(
         row = stats.get(key)
         if row is not None:
             obj.n_det, obj.firstmjd, obj.lastmjd = row.n_det, row.firstmjd, row.lastmjd
+            obj.ra, obj.dec = getattr(row, "meanra", None), getattr(row, "meandec", None)
         return obj
 
     others = []
