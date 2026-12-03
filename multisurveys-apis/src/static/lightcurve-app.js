@@ -33,9 +33,6 @@ let periodogramStatus = null;
 // periodogram click). Once set, we stop overriding the period with the periodogram's
 // best candidate.
 let periodUserModified = false;
-// Guard so programmatic period updates (applyBestCandidatePeriod) don't trip the
-// user-modified flag via the form's input/change handlers.
-let settingPeriodProgrammatically = false;
 // ZTF Data Release, within 1.5″ of this object: its detections and the panel's rows are fetched once and kept, so
 // turning the switch off and on is instant.
 let drPoints = null;   // detections, once fetched
@@ -80,7 +77,6 @@ function loadState() {
     periodogramLoading            = false;
     periodogramStatus             = null;
     periodUserModified            = false;
-    settingPeriodProgrammatically = false;
     drPoints                      = null;
     drLoad                        = null;
     drList                        = null;
@@ -1395,13 +1391,9 @@ function applyBestCandidatePeriod() {
     if (!config.fold || periodUserModified) return;
 
     config.period = rawPeriodogram.best_candidate_period;
-    settingPeriodProgrammatically = true;
-    try {
-        const periodEl = document.querySelector('[name="period"]');
-        if (periodEl) periodEl.value = config.period;
-    } finally {
-        settingPeriodProgrammatically = false;
-    }
+    // Setting the value fires no input or change event, so this doesn't count as the user's own period.
+    const periodEl = document.querySelector('[name="period"]');
+    if (periodEl) periodEl.value = config.period;
 }
 
 // ─── Lazy periodogram loader ──────────────────────────────────────────────────
@@ -1640,8 +1632,8 @@ function init() {
         if (e?.target?.id === 'sky-each') { onSkyEachChange(e.target); return; }
         // The period input fires a bubbling `change` for direct edits and for the
         // step and X2 / /2 buttons (which dispatch change on the input). Treat those as
-        // manual period changes — unless we set the value programmatically.
-        if (e && e.target?.name === 'period' && !settingPeriodProgrammatically) {
+        // manual period changes.
+        if (e && e.target?.name === 'period') {
             periodUserModified = true;
         }
         // ZTF DR rows and their heading's checkbox
@@ -1686,8 +1678,8 @@ function init() {
     function onFormInput(e) {
         if (e.target.name === 'period' || e.target.name === 'offset_num') {
             // A user-driven period change pins the period — stop auto-adopting the
-            // periodogram candidate. Programmatic updates set a guard so they don't.
-            if (e.target.name === 'period' && !settingPeriodProgrammatically) {
+            // periodogram candidate.
+            if (e.target.name === 'period') {
                 periodUserModified = true;
             }
             clearTimeout(debounceTimer);
@@ -1728,13 +1720,8 @@ function init() {
         document.addEventListener('periodogram:periodSelected', e => {
             config.period = parseFloat(e.detail.period);
             periodUserModified = true;
-            settingPeriodProgrammatically = true;
-            try {
-                const periodEl = document.querySelector('[name="period"]');
-                if (periodEl) periodEl.value = config.period;
-            } finally {
-                settingPeriodProgrammatically = false;
-            }
+            const periodEl = document.querySelector('[name="period"]');
+            if (periodEl) periodEl.value = config.period;
             updateFoldNoPeriod();
             updateChart();
         });
