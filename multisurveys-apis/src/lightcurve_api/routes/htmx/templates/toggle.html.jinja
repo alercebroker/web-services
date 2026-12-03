@@ -20,7 +20,7 @@
 
 {#
   Two-way choice over one checkbox (unchecked = left, checked = right). Each button sets its side
-  (lightcurve-app.js, bindSegmented), so clicking the side already chosen keeps it.
+  (static/lightcurve/form.js, onSegmentClick), so clicking the side already chosen keeps it.
 #}
 {% macro segmented(name, off, on, checked=False, tip="") -%}
 <label class="lc-seg"{% if tip %} data-tip="{{ tip }}"{% endif %}>

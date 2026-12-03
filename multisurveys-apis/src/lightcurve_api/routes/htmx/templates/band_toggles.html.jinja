@@ -1,8 +1,8 @@
 {#
   Bands and data types. The chips double as the chart's legend: each band chip takes the color of its
-  series (set by lightcurve-app.js from its COLORS table), each survey's row starts with its marker shape, and each
+  series (set by the widget's script from BAND_COLORS in static/lightcurve/style.js), each survey's row starts with its marker shape, and each
   type chip its fill on a neutral shape: filled detections, hollow forced photometry, triangles for limiting
-  magnitudes (SURVEY_SYMBOLS in lightcurve-app.js). One marker per survey and one per type, so a new survey adds
+  magnitudes (SURVEY_SYMBOLS in static/lightcurve/style.js). One marker per survey and one per type, so a new survey adds
   a row, not a marker to every chip.
 #}
 {% import 'toggle.html.jinja' as ui %}
@@ -36,7 +36,7 @@
 {#
   A survey's row shows only when there is something of it to draw: this object, or another object the panel
   "Other light curves" lists (`surveys`, from the route). The ZTF DR row shows while ZTF DR objects are drawn
-  (lightcurve-app.js, updateVisibility); which ones is chosen in that panel.
+  (static/lightcurve/panel.js, updateVisibility); which ones is chosen in that panel.
 #}
 {% set surveys = surveys if surveys is defined else ['ztf', 'lsst'] %}
 {% if 'ztf' in surveys %}

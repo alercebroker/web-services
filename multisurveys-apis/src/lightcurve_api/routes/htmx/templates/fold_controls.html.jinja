@@ -2,8 +2,8 @@
 {#
   Period controls. The ‹ › and « » buttons (and the arrow keys in the period box, Shift for the larger step)
   change the period by a step sized to the light curve's time span, so each click slides the fold the same
-  fraction of a cycle at any period: see lightcurve-app.js, nudgePeriod.
-  Everything but the switch (class lc-fold-detail) shows only while Fold is on (lightcurve-app.js, updateVisibility).
+  fraction of a cycle at any period: see static/lightcurve/form.js, nudgePeriod.
+  Everything but the switch (class lc-fold-detail) shows only while Fold is on (static/lightcurve/panel.js, updateVisibility).
 #}
 {% set hidden = "" if config.fold else " tw-hidden" %}
 <div class="lc-row">
@@ -32,7 +32,7 @@
   </div>
 </div>
 <!-- With associated objects: which objects the period was searched on, and a link to search it again on the ones
-     drawn now. Filled and shown by lightcurve-app.js (updatePeriodSource). -->
+     drawn now. Filled and shown by static/lightcurve/panel.js (updatePeriodSource). -->
 <div id="period-source-row" class="lc-row tw-hidden">
   <span class="lc-label"></span>
   <div class="lc-ctl lc-period-source">

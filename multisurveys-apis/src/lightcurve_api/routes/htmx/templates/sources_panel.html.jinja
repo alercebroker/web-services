@@ -59,9 +59,9 @@
     <button type="button" class="lc-link" data-group-details aria-expanded="false">Details</button>
   </div>
 
-  <!-- Offsets from this object in arcseconds, east to the left: drawn by lightcurve-app.js (drawSourcesSky) -->
+  <!-- Offsets from this object in arcseconds, east to the left: drawn by static/lightcurve/sky.js (drawSourcesSky) -->
   <figure class="lc-sky-wrap">
-    <!-- No name: not part of the light curve's config; lightcurve-app.js (onSkyEachChange) redraws only the sky plot -->
+    <!-- No name: not part of the light curve's config; static/lightcurve/form.js (onSkyEachChange) redraws only the sky plot -->
     <label class="lc-sky-toggle" data-tip="Show where each detection was seen instead of each object's mean position, coloured by date: a star that moves leaves a trail. ZTF DR objects keep their mean position.">
       <input type="checkbox" id="sky-each"> Each detection
     </label>
@@ -75,7 +75,7 @@
       <span id="sky-motion-key" class="tw-hidden"><b>➜</b> its motion since 2016</span>
     </figcaption>
   </figure>
-  <!-- This object's Gaia DR3 proper motion, when it moves enough to see; filled by lightcurve-app.js (showMotion) -->
+  <!-- This object's Gaia DR3 proper motion, when it moves enough to see; filled by static/lightcurve/panel.js (showMotion) -->
   <p id="sources-motion" class="lc-sky-motion tw-hidden" tabindex="0"
      data-tip="A nearby star moves across the sky. Its objects from different years and surveys, and the ZTF DR objects, sit along its path, so their offsets come from the motion, not from being different sources. A moving star can also leave residuals in difference images that look like variability."></p>
 
