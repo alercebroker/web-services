@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 from toolz import curry, pipe
 
+from core.idmapper.survey_mapper import get_survey_id
 from core.periodogram.barycentric import bjd_tdb_times
 from core.periodogram.periodogram import PeriodogramComputer
 from lightcurve_api.models.lightcurve_item import BaseDetection, BaseForcedPhotometry
@@ -72,7 +73,8 @@ def compute_periodogram(
         return result
 
 
-SURVEY_BAND_OFFSET = {"ztf": 0, "lsst": 100}
+# Band numbers of one survey stay below this: survey id × 100 + band keeps every survey's bands apart.
+BANDS_PER_SURVEY = 100
 
 # Smallest magnitude error when the search mixes surveys. Points weigh 1/error², and LSST's errors (photon noise
 # only, a few mmag) would otherwise outweigh ZTF's and pull the period off. One survey alone keeps its errors.
@@ -83,7 +85,7 @@ def band_key(detection: BaseDetection) -> int:
     """The band of a detection for the periodogram, one per survey and band: ZTF g and LSST g are different bands
     (and their numbers overlap: g is 1 in both). The periodogram fits each band around its own mean, so a constant
     offset between surveys, as their total magnitudes have, doesn't count against a period."""
-    return SURVEY_BAND_OFFSET.get(detection.survey_id.lower(), 0) + detection.band
+    return get_survey_id(detection.survey_id) * BANDS_PER_SURVEY + detection.band
 
 
 def filter_survey_detections(detections: List[BaseDetection], survey_id: str) -> List[BaseDetection]:

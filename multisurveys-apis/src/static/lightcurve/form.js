@@ -117,7 +117,8 @@ function readConfigFromForm() {
     if (offsetMetric) config.offset_metric = offsetMetric;
 
     // A survey with nothing to draw has no band row (band_toggles.html.jinja): keep its bands as they were.
-    for (const [setting, name] of [['ztf', 'bands.ztf[]'], ['lsst', 'bands.lsst[]'], ['ztf_dr', 'bands.ztf_dr[]']]) {
+    for (const setting of Object.keys(config.bands)) {
+        const name = `bands.${setting}[]`;
         if (!form.querySelector(`[name="${name}"]`)) continue;
         config.bands[setting] = [...form.querySelectorAll(`[name="${name}"]:checked`)].map(el => el.value);
     }

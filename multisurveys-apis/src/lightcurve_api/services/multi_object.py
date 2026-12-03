@@ -7,7 +7,7 @@ which objects belong together is ``group_service``'s business.
 """
 
 from core.idmapper.idmapper import parse_oid, public_oid
-from core.idmapper.survey_mapper import get_survey_id, get_survey_name
+from core.idmapper.survey_mapper import SUPPORTED_SURVEYS, get_survey_id, get_survey_name
 from core.periodogram.barycentric import bjd_tdb_times
 from core.repository.queries import detections as detections_repository
 from core.repository.queries.association import SessionFactory
@@ -19,7 +19,6 @@ from lightcurve_api.services.lightcurve_plot_service.service import (
 )
 
 MAX_OBJECTS_PER_REQUEST = 20
-SUPPORTED_SURVEYS = ("ztf", "lsst")
 SUPPORTED_SIDS = tuple(get_survey_id(survey) for survey in SUPPORTED_SURVEYS)
 # Both surveys number g, r, i alike; LSST adds z, y and u
 BAND_NAMES = {**ztfDetection.model_fields["band_map"].default, **LsstDetection.model_fields["band_map"].default}

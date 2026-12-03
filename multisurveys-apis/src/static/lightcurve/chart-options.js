@@ -139,10 +139,9 @@ function groupedToSeries(type, grouped, grouped_err) {
 }
 
 // ─── Series builders ──────────────────────────────────────────────────────────
-const BAND_SETTINGS = { 'ztf': 'ztf', 'lsst': 'lsst', 'ztf dr': 'ztf_dr' };
-
+// cfg.bands is keyed like the survey, with "_" for spaces: 'ztf dr' → ztf_dr (BandConfig in routes/htmx/parsers.py)
 function bandShown(survey, band, cfg) {
-    const shown = cfg.bands[BAND_SETTINGS[survey]];
+    const shown = cfg.bands[survey.replace(' ', '_')];
     return !shown || shown.includes(band);
 }
 
