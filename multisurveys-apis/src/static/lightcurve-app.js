@@ -1065,7 +1065,21 @@ function renderDrList(box, html) {
     skyData = raw ? JSON.parse(raw) : null;
     syncDrAll();
     updateSourcesCount();
+    showMotion();
     drawSourcesSky();
+}
+
+// This object's Gaia DR3 proper motion, under the sky plot, when the ZTF DR rows bring one (only when it moves enough
+// to see: services/gaia_motion.py).
+function showMotion() {
+    const m = skyData?.motion;
+    document.getElementById('sky-motion-key')?.classList.toggle('tw-hidden', !m);
+    const el = document.getElementById('sources-motion');
+    if (!el) return;
+    el.classList.toggle('tw-hidden', !m);
+    if (!m) return;
+    // Short enough for one line; the Gaia id and the uncertainty are in the arrow's tooltip
+    el.textContent = `Moves ${m.pm.toFixed(0)} mas/yr (Gaia DR3): ${m.drift.toFixed(1)}″ since 2016`;
 }
 
 // The panel's summary: how many objects of each kind it lists. The DR count comes once its rows are in.
@@ -1081,7 +1095,9 @@ function updateSourcesCount() {
 // Offsets in arcseconds from the viewed object, east to the left as on the sky: this object (filled), the other
 // objects listed in their survey's shape, the ZTF DR objects as small squares in their band's colour, and the 1.5″
 // cones searched, which tell "around each one" from "around their centre" at a glance. What is not drawn on the light
-// curve right now is faint. The row under the pointer is ringed.
+// curve right now is faint. The row under the pointer is ringed. When this object is a star that moves (its Gaia DR3
+// proper motion), an arrow draws its path from its Gaia position in 2016 to where it is today: its objects of other
+// years lie along it.
 let skyChart = null;
 const SKY_VIEWED = '#1976d2';
 
@@ -1111,12 +1127,21 @@ function drawSourcesSky() {
     }));
     const cones  = (skyData?.cones ?? []).map(offset);
     const radius = skyData?.radius ?? 1.5;
+    // The star's path: its Gaia position (at the Gaia epoch) moved by its proper motion until today. pmra is already
+    // eastward arcseconds on the sky (times cos(dec)), like the x offsets.
+    const motion = skyData?.motion;
+    const track = motion && (() => {
+        const from  = offset(motion);
+        const years = motion.until - motion.epoch;
+        return [from, [from[0] + motion.pmra * years / 1000, from[1] + motion.pmdec * years / 1000]];
+    })();
 
     // Same scale on both axes, around this object, wide enough for every cone and point; the box is square (CSS).
     const half = Math.max(2, Math.ceil(2 * 1.1 * Math.max(
         radius,
         ...cones.flatMap(([x, y]) => [Math.abs(x) + radius, Math.abs(y) + radius]),
         ...[...objects, ...dr].flatMap(p => p.xy.map(Math.abs)),
+        ...(track ?? []).flatMap(xy => xy.map(Math.abs)),
     )) / 2);
     const circle = ([x, y]) => Array.from({ length: 65 }, (_, k) => {
         const t = 2 * Math.PI * k / 64;
@@ -1137,12 +1162,13 @@ function drawSourcesSky() {
     skyChart.setOption({
         backgroundColor: 'transparent',
         animation: false,
-        grid: { left: 34, right: 6, top: 6, bottom: 34 },
-        xAxis: axis('← E   ΔRA (″)', true, 20),
-        yAxis: axis('ΔDec (″)', false, 22),
+        grid: { left: 28, right: 4, top: 4, bottom: 28 },
+        xAxis: axis('← E   ΔRA (″)', true, 16),
+        yAxis: axis('ΔDec (″)', false, 16),
         tooltip: {
             trigger: 'item', confine: true,
             textStyle: { fontSize: 12, fontFamily: CHART_FONT },
+            extraCssText: 'white-space: normal; max-width: 200px; overflow-wrap: anywhere;',
             formatter: p => p.data.tip ? `${p.data.name}<br>${p.data.tip}` : p.data.name,
         },
         series: [
@@ -1150,6 +1176,7 @@ function drawSourcesSky() {
                 type: 'line', data: circle(c), showSymbol: false, silent: true, z: 1,
                 lineStyle: { type: 'dashed', width: 1, color: muted },
             })),
+            ...(track ? motionSeries(track, motion, half, ink) : []),
             {
                 type: 'scatter', z: 2, symbol: 'rect', symbolSize: 6,
                 data: dr.map(d => ({
@@ -1176,6 +1203,44 @@ function drawSourcesSky() {
             },
         ],
     }, true);
+}
+
+// The star's path on the sky plot: a wide translucent band behind every marker, so the objects of other years are
+// seen sitting on it, labelled 2016 where it starts, and an arrowhead just past today's end, above everything, that
+// doesn't cover this object's marker. In the ink colour, not this object's blue, so it stands apart from its marker.
+function motionSeries([from, to], motion, half, ink) {
+    const err  = motion.pm_error == null ? '' : ` ± ${motion.pm_error < 1 ? motion.pm_error.toFixed(1) : motion.pm_error.toFixed(0)}`;
+    const name = `Moves ${motion.pm.toFixed(0)}${err} mas/yr`;
+    const tip  = `Its path from ${motion.epoch | 0} to ${Math.floor(motion.until)}<br>Gaia DR3 ${motion.gaia_id}`;
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dy);
+    const gap = 0.09 * 2 * half;  // arcsec past the end: the same few pixels whatever the scale
+    const head = [to[0] + dx / length * gap, to[1] + dy / length * gap];
+    // ECharts turns symbols counterclockwise on screen; east is to the left, so the screen direction is (-dx, dy)
+    const rotate = Math.atan2(dx, dy) * 180 / Math.PI;
+    return [
+        {
+            type: 'line', z: 1, data: [from, to], showSymbol: false, triggerLineEvent: true,
+            lineStyle: { color: ink, width: 12, opacity: 0.4, cap: 'round' },
+            tooltip: { formatter: () => `${name}<br>${tip}` },
+        },
+        {   // a solid core along the band: it still reads where markers cover parts of the band
+            type: 'line', z: 1, data: [from, to], showSymbol: false, silent: true,
+            lineStyle: { color: ink, width: 2, opacity: 0.9 },
+        },
+        {
+            type: 'scatter', z: 5, data: [{ value: head, name, tip }],
+            symbol: 'arrow', symbolSize: 15, symbolRotate: rotate,
+            itemStyle: { color: ink },
+        },
+        {
+            type: 'scatter', z: 5, silent: true, symbolSize: 1, itemStyle: { color: 'transparent' }, data: [from],
+            label: {
+                show: true, formatter: String(motion.epoch | 0), position: 'top', distance: 8,
+                fontSize: 12, fontWeight: 'bold', color: ink, fontFamily: CHART_FONT,
+            },
+        },
+    ];
 }
 
 // The row under the pointer rings its dot on the sky plot.

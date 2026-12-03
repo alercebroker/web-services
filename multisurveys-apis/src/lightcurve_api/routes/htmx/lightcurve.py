@@ -15,7 +15,7 @@ from lightcurve_api.models.periodogram import NoPeriodError, Periodogram
 from lightcurve_api.services.lightcurve_plot_service import (
     service as lightcurve_plot_service,
 )
-from lightcurve_api.services import group_service, ztf_dr
+from lightcurve_api.services import gaia_motion, group_service, ztf_dr
 from lightcurve_api.services.lightcurve_plot_service.result import Result
 from lightcurve_api.services.lightcurve_plot_service.service import get_periodogram_data
 from lightcurve_api.services.parsers import parse_ztf_dr_detection
@@ -143,19 +143,27 @@ def periodogram(
 
 
 @router.get("/external_sources", response_class=HTMLResponse)
-def external_sources(request: Request, oid: str, survey_id: Survey, meanra: float = None, meandec: float = None):
+def external_sources(
+    request: Request, oid: str, survey_id: Survey, db: db_dependency, meanra: float = None, meandec: float = None
+):
     """The ZTF DR rows of the panel "Other light curves": the release objects within 1.5″ of this object, with their
-    positions for the panel's sky plot."""
+    positions for the panel's sky plot, and the object's Gaia DR3 proper motion when it moves enough to draw
+    (gaia_motion). Fetched when the panel is first opened, so the motion's query isn't paid on every page."""
     if meanra is None or meandec is None:
         raise ValueError("meanra and meandec are required")  # answered as 400 by the central handler
+    parse_oid(survey_id, oid)  # an invalid id is a 400, not a missing arrow
     found = ztf_dr.search(meanra, meandec)
+    sky = ztf_dr.sky_map(meanra, meandec, found)
+    sky["motion"] = safe_lookup(
+        lambda: gaia_motion.get_motion(oid, survey_id, db.session), None, f"the Gaia motion of {survey_id} {oid}"
+    )
     return templates.TemplateResponse(
         request=request,
         name="dr_rows.html.jinja",
         context={
             "request": request,
             "rows": ztf_dr.dr_rows(found),
-            "sky": ztf_dr.sky_map(meanra, meandec, found),
+            "sky": sky,
             "radius": ztf_dr.DR_RADIUS_ARCSEC,
         },
     )

@@ -616,7 +616,7 @@
 /* Square plot area: the grid's margins are the same on both axes (drawSourcesSky) */
 #main-app .lc-sky {
     width: 100%;
-    max-width: 280px;
+    max-width: 320px;
     aspect-ratio: 1;
     margin: 0 auto;
 }
@@ -632,6 +632,15 @@
 
 #main-app .lc-sky-viewed {
     color: #1976d2;
+}
+
+/* "Moves 118 mas/yr (Gaia DR3 …)": under the sky plot, explained on hover (sources_panel.html.jinja) */
+#main-app .lc-sky-motion {
+    margin: 2px 0 6px;
+    font-size: 12px;
+    text-align: center;
+    color: var(--lc-text-2);
+    cursor: help;
 }
 
 /* The list grows with the panel, which scrolls: the sky plot and the ZTF DR rows make it tall */

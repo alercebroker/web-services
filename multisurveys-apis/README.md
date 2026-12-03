@@ -50,6 +50,12 @@ form a group. Where it is enabled:
   objects never come before the object's own light curve), and its ZTF DR rows are only searched when it's opened.
   The ZTF DR is searched around this object only, whatever is drawn.
   Without `ASSOCIATION_SCHEMA` the panel lists this object and the ZTF DR rows.
+- When the viewed object is a star that moves (its Gaia DR3 match, from `xmatch`, drifts at least 0.2″ between 2016
+  and today with a motion of 5 standard errors or more), the sky plot draws its path from its Gaia position in 2016
+  to today, and the panel says how fast it moves: its objects of other years, in any survey and in the ZTF DR, lie
+  along that path. It doesn't need `ASSOCIATION_SCHEMA`, but the API's database user must be able to read
+  `gaiadr3_source`; without that the arrow is just left out. It is fetched with the ZTF DR rows, in one more
+  statement (`src/lightcurve_api/services/gaia_motion.py`).
 - With Fold on, the period is searched on the objects drawn. Each survey's bands are bands of their own in the
   periodogram, and when the search mixes surveys, magnitude errors below 0.03 are raised to 0.03, so LSST's very
   small errors don't outweigh ZTF's points.
