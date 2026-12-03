@@ -56,6 +56,10 @@ form a group. Where it is enabled:
   along that path. It doesn't need `ASSOCIATION_SCHEMA`, but the API's database user must be able to read
   `gaiadr3_source`; without that the arrow is just left out. It is fetched with the ZTF DR rows, in one more
   statement (`src/lightcurve_api/services/gaia_motion.py`).
+- "Each detection", above the sky plot, shows where every detection of the objects listed was seen instead of their
+  mean positions, coloured by date, so a star that moves leaves a trail. It is fetched the first time it's turned on
+  (`/htmx/sky_positions`, one statement on the detection table). The ZTF DR objects keep their mean position: the DR
+  API gives none per epoch.
 - With Fold on, the period is searched on the objects drawn. Each survey's bands are bands of their own in the
   periodogram, and when the search mixes surveys, magnitude errors below 0.03 are raised to 0.03, so LSST's very
   small errors don't outweigh ZTF's points.

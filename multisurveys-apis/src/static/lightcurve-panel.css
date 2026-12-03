@@ -634,6 +634,25 @@
     color: #1976d2;
 }
 
+/* "Each detection" above the sky plot, and its date ramp in the key */
+#main-app .lc-sky-toggle {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--lc-text-2);
+    cursor: pointer;
+}
+
+#main-app .lc-sky-ramp {
+    display: inline-block;
+    width: 48px;
+    height: 8px;
+    border-radius: 4px;
+    vertical-align: middle;
+}
+
 /* "Moves 118 mas/yr (Gaia DR3 …)": under the sky plot, explained on hover (sources_panel.html.jinja) */
 #main-app .lc-sky-motion {
     margin: 2px 0 6px;

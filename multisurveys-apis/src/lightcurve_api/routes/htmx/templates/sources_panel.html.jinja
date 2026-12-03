@@ -61,12 +61,17 @@
 
   <!-- Offsets from this object in arcseconds, east to the left: drawn by lightcurve-app.js (drawSourcesSky) -->
   <figure class="lc-sky-wrap">
+    <!-- No name: not part of the light curve's config; lightcurve-app.js (onSkyEachChange) redraws only the sky plot -->
+    <label class="lc-sky-toggle" data-tip="Show where each detection was seen instead of each object's mean position, coloured by date: a star that moves leaves a trail. ZTF DR objects keep their mean position.">
+      <input type="checkbox" id="sky-each"> Each detection
+    </label>
     <div id="sources-sky" class="lc-sky" role="img" aria-label="Positions of this object and the other objects listed, offsets in arcseconds, east to the left"></div>
     <figcaption class="lc-sky-key">
       <span><b class="lc-sky-viewed">{{ "■" if config.survey_id | lower == "ztf" else "●" }}</b> this object</span>
       {% if group %}<span>□ ZTF ○ LSST others</span>{% endif %}
       <span>▪ ZTF DR, by band</span>
       <span>◌ 1.5″ search</span>
+      <span id="sky-each-key" class="tw-hidden"></span>
       <span id="sky-motion-key" class="tw-hidden"><b>➜</b> its motion since 2016</span>
     </figcaption>
   </figure>

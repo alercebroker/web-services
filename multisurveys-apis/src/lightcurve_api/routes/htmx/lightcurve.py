@@ -111,6 +111,15 @@ def group_photometry(objects: str, db: db_dependency, ra: float | None = None, d
     return group_service.get_group_photometry(objects, db.session, ra, dec)
 
 
+@router.get("/sky_positions", response_class=JSONResponse)
+def sky_positions(objects: str, db: db_dependency):
+    """Where each detection of several objects was seen, for the sky plot of the panel "Other light curves" when it
+    shows every detection instead of each object's mean position: ``{"<survey>:<oid>": [[mjd, ra, dec, band], ...]}``,
+    oldest first. ``objects`` as in /htmx/group_photometry, at most 20. Called by lightcurve-app.js when the user
+    turns "Each detection" on."""
+    return group_service.get_sky_positions(objects, db.session)
+
+
 @router.get("/periodogram", response_class=JSONResponse)
 def periodogram(
     oid: str,

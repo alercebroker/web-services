@@ -17,7 +17,9 @@ from core.idmapper.idmapper import parse_oid, public_oid
 from core.idmapper.survey_mapper import get_survey_id, get_survey_name
 from core.periodogram.barycentric import bjd_tdb_times
 from core.repository.queries import association as association_repository
+from core.repository.queries import detections as detections_repository
 from core.repository.queries.association import SessionFactory
+from lightcurve_api.models.detections import LsstDetection, ztfDetection
 from lightcurve_api.services import lightcurve_service
 from lightcurve_api.services.lightcurve_plot_service.service import (
     detection_plot_record,
@@ -30,6 +32,8 @@ MAX_OBJECTS_PER_REQUEST = 20
 SUPPORTED_SURVEYS = ("ztf", "lsst")
 SUPPORTED_SIDS = tuple(get_survey_id(survey) for survey in SUPPORTED_SURVEYS)
 MJD_EPOCH = datetime(1858, 11, 17)
+# Both surveys number g, r, i alike; LSST adds z, y and u
+BAND_NAMES = {**ztfDetection.model_fields["band_map"].default, **LsstDetection.model_fields["band_map"].default}
 
 
 @dataclass
@@ -191,6 +195,18 @@ def parse_object_keys(objects: str) -> dict[str, list[int]]:
             raise ValueError(f"Invalid object '{key}': expected <survey>:<oid>, with survey ztf or lsst.")
         by_survey.setdefault(survey, []).append(parse_oid(survey, oid))  # ValueError for an invalid id
     return by_survey
+
+
+def get_sky_positions(objects: str, session_factory: SessionFactory) -> dict[str, list[list]]:
+    """Where each detection of several objects (``objects`` as in parse_object_keys) was seen, for the sky plot of
+    the panel "Other light curves": ``{"<survey>:<oid>": [[mjd, ra, dec, band], ...]}``, oldest first, keyed like
+    GroupObject.key. A star that moves leaves a trail of them. One statement."""
+    pairs = [(oid, get_survey_id(survey)) for survey, oids in parse_object_keys(objects).items() for oid in oids]
+    positions: dict[str, list[list]] = {}
+    for row in detections_repository.get_detection_positions(session_factory, pairs):
+        key = f"{get_survey_name(row.sid)}:{_public_oid((row.oid, row.sid))}"
+        positions.setdefault(key, []).append([row.mjd, row.ra, row.dec, BAND_NAMES.get(row.band)])
+    return positions
 
 
 def load_photometry(

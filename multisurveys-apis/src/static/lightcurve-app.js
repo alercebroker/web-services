@@ -49,6 +49,12 @@ let sourcesOpened = false;
 // Sky plot of the panel: the current DR search's cones and objects (from its rows), and the row under the pointer.
 let skyData  = null;
 let hoverKey = null;
+// "Each detection" on the sky plot: where every detection of the objects listed was seen, instead of their mean
+// positions, fetched the first time it's turned on: key "survey:oid" → [[mjd, ra, dec, band], ...], oldest first.
+let skyEach          = false;
+let skyPositions     = null;
+let skyPositionsLoad = null;
+let skyPositionsError = null;
 // Object group (association): the members and nearby objects listed in the config panel, or null.
 let groupInfo = null;
 // Photometry of other objects of the group, fetched on demand: key "survey:oid" → { detections, forcedPhotometry }.
@@ -82,6 +88,10 @@ function loadState() {
     sourcesOpened                 = false;
     skyData                       = null;
     hoverKey                      = null;
+    skyEach                       = false;
+    skyPositions                  = null;
+    skyPositionsLoad              = null;
+    skyPositionsError             = null;
     groupInfo                     = data.group ?? null;
     groupPhot                     = new Map();
     groupLoading                  = new Set();
@@ -1102,14 +1112,18 @@ let skyChart = null;
 const SKY_VIEWED = '#1976d2';
 
 function skyObjects() {
+    const name = window.__LC_DATA__.objectName ?? config.oid;
+    const survey = config.survey_id.toLowerCase();
     const self = {
-        key: 'self', label: window.__LC_DATA__.objectName ?? config.oid,
-        survey: config.survey_id.toLowerCase(), ra: config.meanra, dec: config.meandec,
+        key: 'self', pos: groupInfo?.members[0]?.key ?? `${survey}:${name}`, label: name,
+        survey, ra: config.meanra, dec: config.meandec,
     };
     const others = groupInfo ? [...groupInfo.members.slice(1), ...groupInfo.nearby] : [];
     return [self, ...others
         .filter(o => o.ra != null && o.dec != null)
-        .map(o => ({ key: o.key, label: `${o.survey_id.toUpperCase()} ${o.oid}`, survey: o.survey_id, ra: o.ra, dec: o.dec }))];
+        .map(o => ({
+            key: o.key, pos: o.key, label: `${o.survey_id.toUpperCase()} ${o.oid}`, survey: o.survey_id, ra: o.ra, dec: o.dec,
+        }))];
 }
 
 function drawSourcesSky() {
@@ -1137,18 +1151,30 @@ function drawSourcesSky() {
     })();
 
     // Same scale on both axes, around this object, wide enough for every cone and point; the box is square (CSS).
-    const half = Math.max(2, Math.ceil(2 * 1.1 * Math.max(
+    const reach = [
         radius,
         ...cones.flatMap(([x, y]) => [Math.abs(x) + radius, Math.abs(y) + radius]),
         ...[...objects, ...dr].flatMap(p => p.xy.map(Math.abs)),
         ...(track ?? []).flatMap(xy => xy.map(Math.abs)),
-    )) / 2);
+    ];
+    const halfFor = extra => Math.max(2, Math.ceil(2 * 1.1 * Math.max(...reach, ...extra)) / 2);
+    let half = halfFor([]);
+    // The arrowhead sits past the path's end by a gap that grows with the scale: widen the scale until it fits too,
+    // or a long path's head falls off the plot.
+    let head = track && arrowHead(track, half);
+    for (let k = 0; track && k < 4; k++) {
+        const wider = halfFor(head.map(Math.abs));
+        if (wider === half) break;
+        half = wider;
+        head = arrowHead(track, half);
+    }
     const circle = ([x, y]) => Array.from({ length: 65 }, (_, k) => {
         const t = 2 * Math.PI * k / 64;
         return [x + radius * Math.cos(t), y + radius * Math.sin(t)];
     });
     const away = p => `${Math.hypot(...p.xy).toFixed(2)}″ from this object`;
     const hovered = [...objects, ...dr].find(p => p.key === hoverKey);
+    const each = skyEach && skyPositions ? detectionSeries(objects, offset) : null;
 
     const ink   = isDark() ? '#e0e0e0' : '#424242';
     const muted = isDark() ? '#9e9e9e' : '#757575';
@@ -1176,7 +1202,7 @@ function drawSourcesSky() {
                 type: 'line', data: circle(c), showSymbol: false, silent: true, z: 1,
                 lineStyle: { type: 'dashed', width: 1, color: muted },
             })),
-            ...(track ? motionSeries(track, motion, half, ink) : []),
+            ...(track ? motionSeries(track, head, motion, ink) : []),
             {
                 type: 'scatter', z: 2, symbol: 'rect', symbolSize: 6,
                 data: dr.map(d => ({
@@ -1191,11 +1217,14 @@ function drawSourcesSky() {
                     tip: o.key === 'self' ? '' : away(o),
                     symbol: SURVEY_SYMBOLS[o.survey] ?? 'circle',
                     symbolSize: o.key === 'self' ? 11 : 9,
+                    // With every detection shown, they carry the colour: this object's mean is an outline too
                     itemStyle: o.key === 'self'
-                        ? { color: SKY_VIEWED, borderColor: ink, borderWidth: 1 }
+                        ? (each ? { color: 'transparent', borderColor: ink, borderWidth: 2 }
+                                : { color: SKY_VIEWED, borderColor: ink, borderWidth: 1 })
                         : { color: 'transparent', borderColor: ink, borderWidth: 1.5, opacity: o.drawn ? 1 : 0.35 },
                 })),
             },
+            ...(each ?? []),
             {
                 type: 'scatter', z: 4, silent: true, symbol: 'circle', symbolSize: 20,
                 data: hovered ? [hovered.xy] : [],
@@ -1203,19 +1232,25 @@ function drawSourcesSky() {
             },
         ],
     }, true);
+    updateSkyEachKey();
 }
 
 // The star's path on the sky plot: a wide translucent band behind every marker, so the objects of other years are
 // seen sitting on it, labelled 2016 where it starts, and an arrowhead just past today's end, above everything, that
 // doesn't cover this object's marker. In the ink colour, not this object's blue, so it stands apart from its marker.
-function motionSeries([from, to], motion, half, ink) {
+// Where the arrowhead goes: just past the path's end, by the same few pixels whatever the scale (``half``, arcsec).
+function arrowHead([from, to], half) {
+    const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+    const length = Math.hypot(dx, dy);
+    const gap = 0.09 * 2 * half;
+    return [to[0] + dx / length * gap, to[1] + dy / length * gap];
+}
+
+function motionSeries([from, to], head, motion, ink) {
     const err  = motion.pm_error == null ? '' : ` ± ${motion.pm_error < 1 ? motion.pm_error.toFixed(1) : motion.pm_error.toFixed(0)}`;
     const name = `Moves ${motion.pm.toFixed(0)}${err} mas/yr`;
     const tip  = `Its path from ${motion.epoch | 0} to ${Math.floor(motion.until)}<br>Gaia DR3 ${motion.gaia_id}`;
     const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-    const length = Math.hypot(dx, dy);
-    const gap = 0.09 * 2 * half;  // arcsec past the end: the same few pixels whatever the scale
-    const head = [to[0] + dx / length * gap, to[1] + dy / length * gap];
     // ECharts turns symbols counterclockwise on screen; east is to the left, so the screen direction is (-dx, dy)
     const rotate = Math.atan2(dx, dy) * 180 / Math.PI;
     return [
@@ -1233,14 +1268,106 @@ function motionSeries([from, to], motion, half, ink) {
             symbol: 'arrow', symbolSize: 15, symbolRotate: rotate,
             itemStyle: { color: ink },
         },
-        {
-            type: 'scatter', z: 5, silent: true, symbolSize: 1, itemStyle: { color: 'transparent' }, data: [from],
+        {   // where it was in 2016: labelled, and a second place to hover for the tooltip
+            type: 'scatter', z: 5, symbolSize: 12, itemStyle: { color: 'transparent' },
+            data: [{ value: from, name, tip }],
             label: {
                 show: true, formatter: String(motion.epoch | 0), position: 'top', distance: 8,
                 fontSize: 12, fontWeight: 'bold', color: ink, fontFamily: CHART_FONT,
             },
         },
     ];
+}
+
+// ─── Sky plot: each detection ─────────────────────────────────────────────────
+// Every detection where it was seen, in its survey's shape, coloured by date on one blue ramp: older dots nearer the
+// background, the newest strongest (light: steps 250 → 700, dark: 600 → 100 of the reference sequential blue). A star
+// that moves leaves a trail. Faint for objects not drawn on the light curve; the row under the pointer stands out.
+const SKY_TIME_RAMP = {
+    light: ['#84b9f3', '#338ced', '#1b64be', '#0e3d7e'],
+    dark:  ['#1757ac', '#257de0', '#6aabf1', '#cce3fd'],
+};
+
+function rampColor(ramp, t) {
+    const x = Math.min(1, Math.max(0, t)) * (ramp.length - 1);
+    const i = Math.min(ramp.length - 2, Math.floor(x));
+    const [a, b] = [ramp[i], ramp[i + 1]].map(h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)));
+    return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * (x - i))).join(',')})`;
+}
+
+const mjdDate = mjd => new Date((mjd - 40587) * 864e5).toISOString().slice(0, 10);
+
+// The span of dates the dots are coloured over, or null without detections.
+function skyPositionsSpan(objects) {
+    let lo = Infinity, hi = -Infinity;
+    for (const o of objects) for (const [mjd] of skyPositions?.[o.pos] ?? []) { lo = Math.min(lo, mjd); hi = Math.max(hi, mjd); }
+    return lo <= hi ? [lo, hi] : null;
+}
+
+function detectionSeries(objects, offset) {
+    const span = skyPositionsSpan(objects);
+    if (!span) return [];
+    const ramp = SKY_TIME_RAMP[isDark() ? 'dark' : 'light'];
+    const t = mjd => span[1] > span[0] ? (mjd - span[0]) / (span[1] - span[0]) : 1;
+    return objects.map(o => ({
+        type: 'scatter', z: 2, symbol: SURVEY_SYMBOLS[o.survey] ?? 'circle', symbolSize: 5,
+        data: (skyPositions[o.pos] ?? []).map(([mjd, ra, dec, band]) => {
+            const xy = offset({ ra, dec });
+            return {
+                value: xy, name: `${o.label}${band ? `, ${band}` : ''}`,
+                tip: `${mjdDate(mjd)}<br>${Math.hypot(...xy).toFixed(2)}″ from this object's mean position`,
+                itemStyle: {
+                    color: rampColor(ramp, t(mjd)),
+                    opacity: hoverKey && hoverKey !== o.key ? 0.15 : (o.drawn ? 0.9 : 0.45),
+                },
+            };
+        }),
+    }));
+}
+
+function loadSkyPositions() {
+    if (!skyPositionsLoad) {
+        const generation = loadGeneration;
+        const objects = skyObjects().slice(0, 20).map(o => o.pos);  // the endpoint takes at most 20
+        skyPositionsLoad = fetch(apiUrl('/htmx/sky_positions', { objects: objects.join(',') }))
+            .then(resp => { if (!resp.ok) throw new Error(`Sky positions: ${resp.status}`); return resp.json(); })
+            .then(data => {
+                if (generation !== loadGeneration) return;
+                skyPositions = data;
+                drawSourcesSky();
+            })
+            .catch(e => {
+                console.error('Failed to load the detections\' positions:', e);
+                if (generation !== loadGeneration) return;
+                skyPositionsLoad  = null;  // turning it off and on again retries
+                skyPositionsError = 'The positions could not be loaded. Turn it off and on to try again.';
+                updateSkyEachKey();
+            });
+    }
+    return skyPositionsLoad;
+}
+
+function onSkyEachChange(input) {
+    skyEach = input.checked;
+    skyPositionsError = null;
+    if (skyEach && !skyPositions) loadSkyPositions();
+    drawSourcesSky();
+}
+
+// The key's line for the dots: the date ramp, from the first detection's year to the last's. Redrawn with the sky plot,
+// so it follows the theme.
+function updateSkyEachKey() {
+    const key = document.getElementById('sky-each-key');
+    if (!key) return;
+    key.classList.toggle('tw-hidden', !skyEach);
+    if (!skyEach) return;
+    const span = skyPositions && skyPositionsSpan(skyObjects());
+    const ramp = SKY_TIME_RAMP[isDark() ? 'dark' : 'light'];
+    const bar = `<i class="lc-sky-ramp" style="background: linear-gradient(90deg, ${ramp.join(', ')})"></i>`;
+    key.innerHTML = skyPositionsError ? skyPositionsError
+        : !skyPositions ? 'Loading the detections…'
+        : !span ? 'No detections to show'
+        : `each detection, ${mjdDate(span[0]).slice(0, 4)} ${bar} ${mjdDate(span[1]).slice(0, 4)}`;
 }
 
 // The row under the pointer rings its dot on the sky plot.
@@ -1509,6 +1636,8 @@ function init() {
     let prevFold             = config.fold;
 
     function onFormChange(e) {
+        // The sky plot's "Each detection" only changes the sky plot
+        if (e?.target?.id === 'sky-each') { onSkyEachChange(e.target); return; }
         // The period input fires a bubbling `change` for direct edits and for the
         // step and X2 / /2 buttons (which dispatch change on the input). Treat those as
         // manual period changes — unless we set the value programmatically.
