@@ -8,14 +8,6 @@ class ApiObject(BaseModel):
     dec: float
 
 
-class ZtfDrObject(ApiObject):
-    survey_id: str = "ztf dr"
-    filterid: int
-    nepochs: int
-    fieldid: int
-    rcid: int
-
-
 class CommonObject(BaseModel):
     meanra: float
     meandec: float

@@ -94,7 +94,7 @@ function create_source(aladin){
       A.source(object.meanra, object.meandec, {
         name: object.oid,
         size: 2,
-        class: object["class"]? object["class"] : '' 
+        class: object["class"]? object["class"] : ''
       })
     )  
   })

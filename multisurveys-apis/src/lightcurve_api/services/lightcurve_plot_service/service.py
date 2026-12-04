@@ -5,7 +5,7 @@ from core.repository.queries.objects import query_object_by_id
 import lightcurve_api.services.lightcurve_plot_service.plots_utils as plots_utils
 from collections import defaultdict
 from itertools import chain
-from typing import Callable, ContextManager, List, Dict, Any, Tuple
+from typing import Callable, ContextManager, List, Dict, Any, Sequence, Tuple
 
 import httpx
 from lightcurve_api.models.periodogram import Periodogram
@@ -25,7 +25,7 @@ from lightcurve_api.models.lightcurve_item import (
 )
 from lightcurve_api.models.non_detections import ZtfNonDetectionsCsv
 from lightcurve_api.routes.htmx.parsers import ConfigState
-from lightcurve_api.services.parsers import parse_ztf_dr_detection, parse_ztf_dr_object, _parse_object_common
+from lightcurve_api.services.parsers import parse_ztf_dr_detection, _parse_object_common
 from lightcurve_api.services.period.service import compute_periodogram
 
 from ..conesearch.conesearch import conesearch_oid_lightcurve
@@ -229,7 +229,7 @@ def _id_for_js(value: int | None) -> str | None:
     return None if value is None else str(value)
 
 
-def detection_plot_record(det: BaseDetection) -> dict:
+def detection_plot_record(det: BaseDetection, bjd_tdb: float | None = None) -> dict:
     """Compact, render-ready record for one detection.
 
     Carries the band as a resolved name and every flux/total variant precomputed by
@@ -245,10 +245,11 @@ def detection_plot_record(det: BaseDetection) -> dict:
         "objectid": getattr(det, "objectid", None),
         "field": getattr(det, "field", None),
         "variants": det.plot_variants(),
+        "bjd_tdb": bjd_tdb,
     }
 
 
-def forced_photometry_plot_record(fphot: BaseForcedPhotometry) -> dict:
+def forced_photometry_plot_record(fphot: BaseForcedPhotometry, bjd_tdb: float | None = None) -> dict:
     """Compact, render-ready record for one forced-photometry point. See detection_plot_record."""
     return {
         "survey_id": fphot.survey_id,
@@ -257,6 +258,7 @@ def forced_photometry_plot_record(fphot: BaseForcedPhotometry) -> dict:
         "measurement_id": _id_for_js(getattr(fphot, "measurement_id", None)),
         "field": getattr(fphot, "field", None),
         "variants": fphot.plot_variants(),
+        "bjd_tdb": bjd_tdb,
     }
 
 
@@ -291,24 +293,29 @@ def get_lightcurve_data(oid: str, survey_id: str, session_factory: Callable[...,
 
 
 def get_periodogram_data(
-    oid: str, survey_id: str, session_factory: Callable[..., ContextManager[Session]]
+    oid: str,
+    survey_id: str,
+    session_factory: Callable[..., ContextManager[Session]],
+    ra: float | None = None,
+    dec: float | None = None,
+    member_detections: Sequence[BaseDetection] = (),
+    member_forced_photometry: Sequence[BaseForcedPhotometry] = (),
 ) -> Periodogram:
     """Compute the periodogram for an object on demand.
 
     Called by the /htmx/periodogram endpoint when the user first enables fold
     mode, keeping heavy LSomb-Scargle computation out of the initial page load.
+    ``ra``/``dec`` is the object's mean position, for the BJD_TDB times (see compute_periodogram).
+    ``member_*`` is the photometry of other objects of its group, searched together with its own.
     """
     empty = Result(
         {},
         Lightcurve(detections=[], non_detections=[], forced_photometry=[]),
-        config_state=ConfigState(oid=oid, survey_id=survey_id, fold=True),
+        config_state=ConfigState(oid=oid, survey_id=survey_id, fold=True, meanra=ra, meandec=dec),
         periodogram=Periodogram(periods=[], scores=[], best_periods_index=[], best_periods=[]),
     )
-    result = pipe(
-        get_lightcurve(empty, oid, survey_id, session_factory),
-        compute_periodogram,
-    )
-    return result.periodogram
+    result = get_lightcurve(empty, oid, survey_id, session_factory)
+    return compute_periodogram(result, member_detections, member_forced_photometry).periodogram
 
 
 def lightcurve_plot(oid: str, survey_id: str, session_factory: Callable[..., ContextManager[Session]]) -> Result:
@@ -685,45 +692,6 @@ def set_chart_options_external_sources(result: Result) -> Result:
             )
         )
 
-    return result
-
-
-def get_ztf_dr_objects(
-    config_state: ConfigState,
-    detections: list[BaseDetection],
-    non_detections: list[BaseNonDetection],
-    forced_photometry: list[BaseForcedPhotometry],
-) -> Result:
-    result = Result(
-        {},
-        Lightcurve(
-            detections=detections,
-            non_detections=non_detections,
-            forced_photometry=forced_photometry,
-        ),
-        config_state=validate_config_state(config_state),
-        periodogram=Periodogram(periods=[], scores=[], best_periods_index=[], best_periods=[]),
-    )
-
-    # Accept coordinates from config_state even when detections list is empty
-    # (browser-side rendering no longer sends detection data to this endpoint).
-    meanra = result.config_state.meanra
-    meandec = result.config_state.meandec
-
-    if meanra is None or meandec is None:
-        if len(result.lightcurve.detections) == 0:
-            return result
-
-    with httpx.Client() as client:
-        result.config_state.external_sources.objects.extend(
-            pipe(
-                client.get(
-                    "https://api.alerce.online/ztf/dr/v1/light_curve/",
-                    params={"ra": meanra, "dec": meandec, "radius": 1.5},
-                ).json(),
-                parse_ztf_dr_object,
-            )
-        )
     return result
 
 

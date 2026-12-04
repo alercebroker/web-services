@@ -35,6 +35,17 @@ def export_env_variables(config_dict: dict):
             os.environ[key] = str(value)
 
 
+def export_bucket_config(config_dict: dict):
+    """Export the stamp API's S3 buckets (lsst_bucket_name, ...) as LSST_BUCKET_NAME, ...
+
+    Only the keys present: `run` starts every API in one process, so an API without buckets
+    must not blank the stamp API's, which it reads on each request.
+    """
+    for key in ("lsst_bucket_region", "lsst_bucket_name", "ztf_bucket_region", "ztf_bucket_name"):
+        if key in config_dict:
+            os.environ[key.upper()] = str(config_dict[key])
+
+
 def export_db_config(db_config: dict):
     # APIs without a database (status_api) have no db_config.
     if not db_config:
@@ -102,10 +113,7 @@ def run_crossmatch():
 def run_stamp():
     config_dict = config_from_yaml()
     service_config = config_dict["services"]["stamp_api"]
-    os.environ["LSST_BUCKET_REGION"] = service_config.get("lsst_bucket_region", "")
-    os.environ["LSST_BUCKET_NAME"] = service_config.get("lsst_bucket_name", "")
-    os.environ["ZTF_BUCKET_REGION"] = service_config.get("ztf_bucket_region", "")
-    os.environ["ZTF_BUCKET_NAME"] = service_config.get("ztf_bucket_name", "")
+    export_bucket_config(service_config)
     print(f"Running service: stamp_api with config: {service_config}")
     run_service(service_config)
 
@@ -181,6 +189,7 @@ async def async_run_service(
     server_config = uvicorn.Config(
         # put the db config
         f"{config_dict['source_folder']}.api:app",
+        host=config_dict.get("host", "127.0.0.1"),
         port=config_dict["port"],
         root_path=root_path(config_dict),
         workers=uvicorn_config.get("workers", 2),
@@ -192,6 +201,7 @@ async def async_run_service(
     server = uvicorn.Server(server_config)
     os.environ["API_URL"] = config_dict["url"]
     export_db_config(db_config)
+    export_bucket_config(config_dict)
 
     export_env_variables(config_dict)
 
@@ -215,6 +225,7 @@ def run_service(
 
     uvicorn.run(
         f"src.{config_dict['source_folder']}.api:app",
+        host=config_dict.get("host", "127.0.0.1"),
         port=config_dict["port"],
         root_path=root_path(config_dict),
         reload=config_dict.get("reload", True),

@@ -1,7 +1,6 @@
 import json
 from typing import List
 
-from lightcurve_api.models.object import ApiObject
 from pydantic import BaseModel
 
 from lightcurve_api.models.detections import LsstDetection, ztfDetection
@@ -28,7 +27,6 @@ class BandConfig(BaseModel):
 
 class ExternalSourceConfig(BaseModel):
     enabled: bool = False
-    objects: list[ApiObject] = []
     selected_objects: list[str] = []
 
 
@@ -57,8 +55,8 @@ class ConfigState(BaseModel):
     # additional context
     oid: str = ""
     survey_id: str = ""
-    meanra: float = None
-    meandec: float = None
+    meanra: float | None = None
+    meandec: float | None = None
 
 
 def parse_detections(raw_detections: List[str]) -> List[BaseDetection]:
