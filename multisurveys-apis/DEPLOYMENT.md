@@ -7,8 +7,8 @@ to the ALeRCE EKS cluster. If you only read one thing, read
 ## Architecture
 
 `multisurveys-apis` is **one codebase that serves several APIs** — lightcurve,
-object, magstat, crossmatch, probability, aladin, stamp, classifier. Each runs as
-its own Kubernetes deployment in its own namespace `multisurvey-api-<service>`,
+object, magstat, crossmatch, probability, aladin, stamp, classifier, features, status.
+Each runs as its own Kubernetes deployment in its own namespace `multisurvey-api-<service>`,
 but they all share **one Docker image** and **one Helm chart**
 ([`charts/multisurvey_api/`](../charts/multisurvey_api/)).
 
@@ -20,8 +20,8 @@ AWS ALB  →  EKS  →  nginx sidecar (strips the path prefix)  →  app contain
 
 Each pod has two containers: the FastAPI app and an **nginx sidecar** whose config
 comes from the chart's ConfigMap. nginx terminates the per-service path prefix:
-an external request to `/<service>_api/...` is forwarded to the app as `/...`
-(with `proxy_pass .../;`), and nginx sets `X-Forwarded-Prefix`.
+an external request to `/<service>_api/...` (for stamp, `/stamps_api/...`) is forwarded
+to the app as `/...` (with `proxy_pass .../;`), and nginx sets `X-Forwarded-Prefix`.
 
 ### The `root_path` / prefix-strip gotcha (why static files 404'd)
 
@@ -68,7 +68,7 @@ build direct multisurvey-api --package-dir multisurveys-apis
 
 - The version lives only in [`pyproject.toml`](pyproject.toml) (`[tool.poetry] version`).
   The app reads it from the installed package ([`src/core/version.py`](src/core/version.py))
-  for lightcurve's OpenAPI `version=` and for the versioned static-asset paths
+  for each API's OpenAPI `version=` and for the versioned static-asset paths
   (`/v/<version>/static/...`), so a bump also makes browsers fetch the new JS and CSS.
 - The build tags the image `["rc", "<pyproject version>"]` (see
   `get_tags` in [`ci_new/core/utils.py`](../ci_new/core/utils.py)). `rc` is a
@@ -77,7 +77,7 @@ build direct multisurvey-api --package-dir multisurveys-apis
   `QUEUE_WAIT_SECONDS` (default 2) can be set in the `environment:` block of an API's
   `config.yaml`; see [CLAUDE.md](CLAUDE.md#concurrency-handlers-are-plain-def-and-each-pod-caps-requests).
 - **Always bump `pyproject.toml` before building** so you don't overwrite a tag
-  that is already deployed. All 8 services share this image, so reusing a tag can
+  that is already deployed. All 10 services share this image, so reusing a tag can
   affect any of them on their next pull.
 
 ## Build
@@ -105,7 +105,10 @@ poetry run python main.py build direct multisurvey-api \
 ```
 
 - `direct` **pushes immediately** unless `--dry-run` is passed.
-- `--build-args` takes `NAME:VALUE` pairs (split on the first `:`).
+- `--build-args` takes `NAME:VALUE` pairs. The value can't contain a `:` (the build fails).
+- The build uses your checkout as it is, not a commit: uncommitted changes under `src/` and
+  `scripts/` end up in the image. Build from a clean checkout of `origin/main`, e.g. a
+  separate `git worktree`.
 
 ### Automated (build only)
 
@@ -145,16 +148,16 @@ the SSM parameter first, then out through `helm upgrade`.
 | aladin | `multisurvey-api-aladin` | `/multisurvey-api/aladin-helm-values` | `multisurvey-api-aladin` |
 | classifier | `multisurvey-api-classifier` | `/multisurvey-api/classifier-helm-values` | `multisurvey-api-classifier` |
 | crossmatch | `multisurvey-api-crossmatch` | `/multisurvey-api/crossmatch-helm-values` | `multisurvey-api-crossmatch` |
-| features | `multisurvey-api-features` | `/multisurvey-api/features-helm-values` | `multisurvey-api-features` (not created yet) |
+| features | `multisurvey-api-features` | `/multisurvey-api/features-helm-values` | `multisurvey-api-features` |
 | lightcurve | `multisurvey-api-lightcurve` | `/multisurvey-api/lightcurve-helm-values` | `multisurvey-api-lightcurve` |
 | magstat | `multisurvey-api-magstats` | `/multisurvey-api/magstats-helm-values` | `multisurvey-api-magstat` (no `s`) |
 | object | `multisurvey-api-object` | `/multisurvey-api/object-helm-values` | `multisurvey-api-object` |
 | probability | `multisurvey-api-probability` | `/multisurvey-api/probability-helm-values` | `multisurvey-api-probability` |
 | stamp | `multisurvey-api-stamp` | `/multisurvey-api/stamp-helm-values` | `multisurvey-api-stamp` |
-| status | `multisurvey-api-status` | `/multisurvey-api/status-helm-values` | `multisurvey-api-status` (not created yet) |
+| status | `multisurvey-api-status` | `/multisurvey-api/status-helm-values` | `multisurvey-api-status` |
 
-`features` and `status` are new: their Helm releases and SSM parameters don't exist yet. Create them, with these
-names, before their first deploy (`status` also needs the `PIPELINE_STATUS_*` settings in its values).
+`status` has no database; it needs the `PIPELINE_STATUS_*` settings in its values instead (see its
+[README](src/status_api/README.md)).
 
 ### Deploy: `scripts/upgrade_multisurvey_hybrid.sh`
 
@@ -231,14 +234,14 @@ kubectl get deploy -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"\t"}{
 curl -so /dev/null -w '%{http_code}\n' https://api-lsst.alerce.online/lightcurve_api/static/lightcurve.css   # expect 200
 curl -s https://api-lsst.alerce.online/lightcurve_api/openapi.json | head
 
-# in-pod, bypassing nginx (note: app sees the STRIPPED path)
+# in-pod, bypassing nginx (note: app sees the STRIPPED path; the image has no curl)
 kubectl exec -n multisurvey-api-lightcurve deploy/multisurvey-api-lightcurve -c multisurvey-api -- \
-  curl -so /dev/null -w '%{http_code}\n' localhost:8000/static/lightcurve.css   # expect 200 with the fix
+  python -c 'import urllib.request as u; print(u.urlopen("http://localhost:8000/static/lightcurve.css").status)'   # expect 200
 ```
 
 ## Known issues / gotchas
 
-_As of 02/10/2026. These are documented, not yet fixed — see the table/notes if behavior surprises you._
+_As of 25/12/2026. These are documented, not yet fixed — see the table/notes if behavior surprises you._
 
 1. **Three image names.** Automated CI builds `multisurveys-apis`; deployments pull
    `multisurvey-api`; the chart comment says `multisurvey_api`. Only `multisurvey-api`
@@ -250,19 +253,18 @@ _As of 02/10/2026. These are documented, not yet fixed — see the table/notes i
    and [`ci_new/cli/deploy.py`](../ci_new/cli/deploy.py) calls `deploy(packages, dry_run)`
    while [`ci_new/core/deploy.py`](../ci_new/core/deploy.py) expects
    `(packages, stage, dry_run)`. Use the Helm steps under [Deploy](#deploy).
-4. **Chart-path filter mismatch.** `cd-multisurvey.yaml` watches `charts/multisurvey/**`
-   but the chart dir is `charts/multisurvey_api/`, so chart-only edits don't trigger CI.
-5. **Shared-tag risk.** All 8 services share the `multisurvey-api` image. Reusing or
+4. **Shared-tag risk.** All 10 services share the `multisurvey-api` image. Reusing or
    overwriting a tag can change any of them on their next pull. Bump `pyproject.toml`
    for a fresh, distinct tag every time.
-6. **Pod annotations and labels are lost.** In every `/multisurvey-api/*-helm-values`
+5. **Pod annotations and labels are lost.** In every `/multisurvey-api/*-helm-values`
    parameter, the entries under `podAnnotations` / `podLabels` (`prometheus.io/scrape`,
    `step-name`, `survey_lsst`, `survey_ztf`) are indented with non-breaking spaces, so
    YAML reads them as top-level keys and the pods get neither. Fixing the indentation
-   adds them to the pods, which changes what Prometheus scrapes; do it as its own
-   change, not inside a release.
-7. **The staging script is still the old kind.** `scripts/upgrade_multisurvey_staging.sh`
-   upgrades all eight releases from git-ignored local values files
+   adds the annotations to the pods, which changes what Prometheus scrapes; do it as its
+   own change, not inside a release. The labels also need a chart change: its templates
+   don't use `podLabels`.
+6. **The staging script is still the old kind.** `scripts/upgrade_multisurvey_staging.sh`
+   upgrades eight releases (not `features` or `status`) from git-ignored local values files
    (`values_<name>_staging.yaml`), not from SSM, and restarts every Deployment.
 
 ## Reference

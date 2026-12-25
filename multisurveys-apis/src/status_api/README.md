@@ -142,7 +142,7 @@ Then `poetry run status`. The explorer reads it from `STATUS_API_BASE_URL` (defa
 
 ## Deploying it
 
-It is not deployed yet. It runs from the same image and Helm chart as the other multisurvey APIs, as a new
-release: its own Helm values in SSM (with the `status_api` service and the variables above in
-`configYaml`), its ingress path `/status_api`, and its name added to `API_NAMES` in
-`scripts/upgrade_multisurvey_hybrid.sh`. See [DEPLOYMENT.md](../../DEPLOYMENT.md).
+It runs from the same image and Helm chart as the other multisurvey APIs, as its own release
+(`multisurvey-api-status`), at the ingress path `/status_api`. Its Helm values are in SSM, with the
+`status_api` service and the variables above in `configYaml`. Deploy it with
+`scripts/upgrade_multisurvey_hybrid.sh`, like the others. See [DEPLOYMENT.md](../../DEPLOYMENT.md).
