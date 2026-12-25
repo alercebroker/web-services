@@ -241,8 +241,7 @@ kubectl exec -n multisurvey-api-lightcurve deploy/multisurvey-api-lightcurve -c 
 
 ## Known issues / gotchas
 
-_Checked against the code on 25/12/2026; the SSM values in #5 were last checked on 02/10/2026. These are
-documented, not yet fixed — see the table/notes if behavior surprises you._
+_As of 25/12/2026. These are documented, not yet fixed — see the table/notes if behavior surprises you._
 
 1. **Three image names.** Automated CI builds `multisurveys-apis`; deployments pull
    `multisurvey-api`; the chart comment says `multisurvey_api`. Only `multisurvey-api`
