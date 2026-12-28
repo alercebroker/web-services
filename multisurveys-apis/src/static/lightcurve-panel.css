@@ -668,6 +668,23 @@
     overflow: visible;
 }
 
+/* The panel's title, count and "Experimental" badge don't always fit in one line */
+#main-app #sources-panel > summary {
+    flex-wrap: wrap;
+}
+
+#main-app .lc-badge {
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--lc-warn);
+    color: rgba(0, 0, 0, 0.87);
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: help;
+}
+
 /* "Associated", "Nearby, not associated", "ZTF Data Release": one heading per kind of row */
 #main-app .lc-obj-head {
     display: flex;

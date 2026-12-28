@@ -82,6 +82,7 @@ def test_widget_lists_members_and_nearby_objects(client: TestClient, group):
     assert re.search(rf'value="lsst:{group["lsst_x"]}"\s+checked\s+disabled>', response.text)
     assert re.search(rf'value="ztf:{group["ztf_c"]}"\s+disabled>', response.text)
     assert re.search(r'name="group.enabled" class="lc-sr"\s+>', response.text)  # rendered off
+    assert re.search(r'class="lc-badge"[^>]*>Experimental<', response.text)
     # Every object carries its detections for the details line, and its position for the sky plot
     assert all(o["n_det"] is not None and o["firstmjd"] is not None for o in embedded["members"] + embedded["nearby"])
     assert all(o["ra"] is not None and o["dec"] is not None for o in embedded["members"] + embedded["nearby"])
@@ -121,6 +122,7 @@ def test_widget_without_association_schema_has_no_group(client: TestClient, grou
     assert response.status_code == 200
     assert _embedded_group(response.text) is None
     assert "group.objects[]" not in response.text
+    assert "Experimental" not in response.text  # nothing experimental is listed
 
 
 def test_widget_still_renders_when_the_group_query_fails(client: TestClient, group, monkeypatch):
@@ -136,7 +138,7 @@ def test_widget_still_renders_when_the_group_query_fails(client: TestClient, gro
 
 def test_group_photometry_tags_each_point_with_its_object(client: TestClient, group):
     objects = f"lsst:{group['lsst_x']},ztf:{group['ztf_c']}"
-    response = client.get("/htmx/group_photometry", params={"objects": objects})
+    response = client.get("/group_photometry", params={"objects": objects})
 
     assert response.status_code == 200
     body = response.json()
@@ -150,7 +152,7 @@ def test_group_photometry_times_are_barycentric(client: TestClient, group):
     # Every point gets its BJD_TDB for the fold, at most the Earth-orbit delay (8.3 min) plus the clock and
     # exposure offsets (about a minute) away from its observed time
     objects = f"lsst:{group['lsst_x']},ztf:{group['ztf_c']}"
-    response = client.get("/htmx/group_photometry", params={"objects": objects, "ra": 10.0, "dec": 20.0})
+    response = client.get("/group_photometry", params={"objects": objects, "ra": 10.0, "dec": 20.0})
 
     points = response.json()["detections"] + response.json()["forced_photometry"]
     assert points
@@ -190,6 +192,6 @@ def test_periodogram_rejects_bad_objects(client: TestClient):
 
 
 def test_group_photometry_rejects_bad_objects(client: TestClient):
-    response = client.get("/htmx/group_photometry", params={"objects": "atlas:1"})
+    response = client.get("/group_photometry", params={"objects": "atlas:1"})
 
     assert response.status_code == 400

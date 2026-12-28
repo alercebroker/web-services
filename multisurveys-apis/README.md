@@ -37,7 +37,7 @@ services:
 
 The run_all command will attempt to run all the apis that are included in the services list.
 
-## Object groups in the light curve (demo, off by default)
+## Object groups in the light curve (experimental, off by default)
 
 The multisurvey association pipeline links objects that are the same astrophysical source, within and across
 surveys. Pairs of objects get a score, and objects linked by pairs that score at least the method's threshold
@@ -49,7 +49,8 @@ form a group. Where it is enabled:
   plot of their offsets. The panel starts folded, at the bottom of the side panel (the astronomers asked that other
   objects never come before the object's own light curve), and its ZTF DR rows are only searched when it's opened.
   The ZTF DR is searched around this object only, whatever is drawn.
-  Without `ASSOCIATION_SCHEMA` the panel lists this object and the ZTF DR rows.
+  Without `ASSOCIATION_SCHEMA` the panel lists this object and the ZTF DR rows. With a group, the panel's title
+  carries an "Experimental" badge.
 - When the viewed object is a star that moves (its Gaia DR3 match, from `xmatch`, drifts at least 0.2″ between 2016
   and today with a motion of 5 standard errors or more), the sky plot draws its path from its Gaia position in 2016
   to today, and the panel says how fast it moves: its objects of other years, in any survey and in the ZTF DR, lie
@@ -58,7 +59,7 @@ form a group. Where it is enabled:
   statement (`src/lightcurve_api/services/gaia_motion.py`).
 - "Each detection", above the sky plot, shows where every detection of the objects listed was seen instead of their
   mean positions, coloured by date, so a star that moves leaves a trail. It is fetched the first time it's turned on
-  (`/htmx/sky_positions`, one statement on the detection table). The ZTF DR objects keep their mean position: the DR
+  (`/sky_positions`, one statement on the detection table). The ZTF DR objects keep their mean position: the DR
   API gives none per epoch.
 - With Fold on, the period is searched on the objects drawn. Each survey's bands are bands of their own in the
   periodogram, and when the search mixes surveys, magnitude errors below 0.03 are raised to 0.03, so LSST's very
@@ -83,7 +84,7 @@ How it is served:
   own photometry.
   Objects are named by survey and that survey's id (`ztf:ZTF18abvkqpo`, `lsst:<diaObjectId>`), always as
   strings, because these ids don't fit in a JavaScript number.
-- `GET /htmx/group_photometry?objects=ztf:<oid>,lsst:<oid>` returns the detections and forced photometry of up
+- `GET /group_photometry?objects=ztf:<oid>,lsst:<oid>` returns the detections and forced photometry of up
   to 20 objects, each record tagged with its `oid`. The widget calls it when the group is turned on, for the
   checked objects, and again for each object checked afterwards.
 - `GET /htmx/periodogram?oid=…&survey_id=…&objects=ztf:<oid>,lsst:<oid>` searches the period on the object and
@@ -108,7 +109,7 @@ The light curve folds, and the periodogram searches, on each point's **BJD_TDB**
 reached the Solar System barycentre, on the TDB clock, at mid-exposure. The observed times differ by survey (ZTF
 UTC at the start of the exposure, LSST TAI at mid-exposure, ZTF DR heliocentric), and Earth's orbit shifts them
 by up to ±8.3 min over the year, enough to blur periods of an hour or less. The server adds `bjd_tdb` to each
-detection and forced photometry record (light curve page, `/htmx/group_photometry`, `/htmx/dr_detections`); the
+detection and forced photometry record (light curve page, `/group_photometry`, `/htmx/dr_detections`); the
 browser folds on it only when every point drawn has one, and keeps showing the observed MJD elsewhere.
 
 - ZTF exposure times come from forced photometry: its own `exptime`, and for a detection the one of the forced

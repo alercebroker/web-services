@@ -1,7 +1,7 @@
 """The switch for the multisurvey object association tables, shared by the light curve, Aladin and object APIs.
 
-Production doesn't have the tables yet: everything that reads them is off unless ``ASSOCIATION_SCHEMA`` names the
-schema that holds them. They are still a test schema, so a failed lookup is logged and only leaves its part of the
+The feature is experimental: everything that reads the tables is off unless ``ASSOCIATION_SCHEMA`` names the
+schema that holds them, which can still change. A failed lookup is logged and only leaves its part of the
 page out (``safe_lookup``).
 """
 
