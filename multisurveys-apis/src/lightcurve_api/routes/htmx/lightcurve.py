@@ -100,27 +100,6 @@ def _group_info(oid: str, survey_id: str, session_factory) -> dict | None:
     return info.to_dict() if info else None
 
 
-@router.get("/group_photometry", response_class=JSONResponse)
-def group_photometry(objects: str, db: db_dependency, ra: float | None = None, dec: float | None = None):
-    """Detections and forced photometry of other objects, for the group panel of the light curve.
-
-    ``objects`` is a comma-separated list of ``<survey>:<oid>`` (``ztf:ZTF19aaxlmra,lsst:313853798223069211``),
-    at most 20. Each record carries ``oid``, the object it belongs to. Called by lightcurve-app.js for the
-    members shown by default and for each nearby object the user turns on. ``ra``/``dec``, the viewed object's
-    mean position, give the records' ``bjd_tdb`` the same sky position as the viewed object's own points.
-    """
-    return multi_object.get_group_photometry(objects, db.session, ra, dec)
-
-
-@router.get("/sky_positions", response_class=JSONResponse)
-def sky_positions(objects: str, db: db_dependency):
-    """Where each detection of several objects was seen, for the sky plot of the panel "Other light curves" when it
-    shows every detection instead of each object's mean position: ``{"<survey>:<oid>": [[mjd, ra, dec, band], ...]}``,
-    oldest first. ``objects`` as in /htmx/group_photometry, at most 20. Called by lightcurve-app.js when the user
-    turns "Each detection" on."""
-    return multi_object.get_sky_positions(objects, db.session)
-
-
 @router.get("/periodogram", response_class=JSONResponse)
 def periodogram(
     oid: str,
@@ -137,7 +116,7 @@ def periodogram(
     computation on every view. It runs on the BJD_TDB times of the detections, from the object's mean
     position ``ra``/``dec`` (else the mean of its detections), the times the browser folds on.
 
-    ``objects``, as in /htmx/group_photometry (``ztf:ZTF19aaxlmra,lsst:313853798223069211``), adds the detections
+    ``objects``, as in /group_photometry (``ztf:ZTF19aaxlmra,lsst:313853798223069211``), adds the detections
     of other objects of its group, the ones drawn on the light curve. Each survey's bands are separate bands of
     the periodogram.
     """

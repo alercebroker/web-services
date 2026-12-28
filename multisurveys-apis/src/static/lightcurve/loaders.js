@@ -27,7 +27,7 @@ export async function loadGroupPhotometry() {
     missing.forEach(k => s.members.loading.add(k));
     updateChartStatus();
     try {
-        const resp = await fetch(apiUrl('/htmx/group_photometry', { objects: missing.join(','), ...viewedPosition() }));
+        const resp = await fetch(apiUrl('/group_photometry', { objects: missing.join(','), ...viewedPosition() }));
         if (!resp.ok) throw new Error(`group photometry: ${resp.status}`);
         const data = await resp.json();
         if (s !== state) return;
@@ -123,7 +123,7 @@ export function loadSkyPositions() {
     const s = state;
     if (!s.sky.load) {
         const objects = skyObjects().slice(0, 20).map(o => o.pos);  // the endpoint takes at most 20
-        s.sky.load = fetch(apiUrl('/htmx/sky_positions', { objects: objects.join(',') }))
+        s.sky.load = fetch(apiUrl('/sky_positions', { objects: objects.join(',') }))
             .then(resp => { if (!resp.ok) throw new Error(`Sky positions: ${resp.status}`); return resp.json(); })
             .then(data => {
                 if (s !== state) return;

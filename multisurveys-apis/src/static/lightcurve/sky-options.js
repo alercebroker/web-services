@@ -12,7 +12,7 @@ import { bandColor, CHART_FONT, SURVEY_SYMBOLS, SKY_VIEWED, SKY_TIME_RAMP, rampC
 export const mjdDate = mjd => new Date((mjd - 40587) * 864e5).toISOString().slice(0, 10);
 
 // The span of dates the "Each detection" dots are coloured over, or null without detections.
-// `positions`: "survey:oid" → [[mjd, ra, dec, band], ...], from /htmx/sky_positions.
+// `positions`: "survey:oid" → [[mjd, ra, dec, band], ...], from /sky_positions.
 export function skyPositionsSpan(objects, positions) {
     let lo = Infinity, hi = -Infinity;
     for (const o of objects) for (const [mjd] of positions?.[o.pos] ?? []) { lo = Math.min(lo, mjd); hi = Math.max(hi, mjd); }

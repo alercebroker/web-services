@@ -11,6 +11,7 @@ from core.version import APP_VERSION
 from .routes.htmx import lightcurve as htmx_lightcurve
 from .routes.json import conesearch
 from .routes.json import lightcurve as json_lightcurve
+from .routes.json import multi_object as json_multi_object
 
 API_DESCRIPTION = """
 Serves **lightcurves** — the time series of brightness measurements of an
@@ -70,6 +71,7 @@ instrumentator = Instrumentator().instrument(app).expose(app, include_in_schema=
 
 
 app.include_router(json_lightcurve.router, tags=["Photometry"])
+app.include_router(json_multi_object.router, tags=["Photometry"])
 app.include_router(conesearch.router, tags=["Cone search"])
 app.include_router(htmx_lightcurve.router, tags=["Browser UI (HTMX)"])
 

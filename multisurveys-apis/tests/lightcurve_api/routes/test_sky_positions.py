@@ -1,4 +1,4 @@
-"""/htmx/sky_positions: where each detection was seen, for the sky plot's "Each detection"."""
+"""/sky_positions: where each detection was seen, for the sky plot's "Each detection"."""
 
 import pytest
 from db_plugins.db.sql.models_pipeline import Detection
@@ -34,7 +34,7 @@ def test_each_detection_where_it_was_seen_oldest_first(client: TestClient, detec
     listener = lambda *args: statements.append(args[2])  # noqa: E731  (args[2] is the SQL)
     event.listen(db_setup._engine, "before_cursor_execute", listener)
     try:
-        response = client.get("/htmx/sky_positions", params={"objects": f"ztf:{ZTF_NAME},lsst:{LSST_ID}"})
+        response = client.get("/sky_positions", params={"objects": f"ztf:{ZTF_NAME},lsst:{LSST_ID}"})
     finally:
         event.remove(db_setup._engine, "before_cursor_execute", listener)
 
@@ -48,7 +48,7 @@ def test_each_detection_where_it_was_seen_oldest_first(client: TestClient, detec
 
 
 def test_an_object_without_detections_is_left_out(client: TestClient, detections):
-    response = client.get("/htmx/sky_positions", params={"objects": "ztf:ZTF18aaaaaaa"})
+    response = client.get("/sky_positions", params={"objects": "ztf:ZTF18aaaaaaa"})
 
     assert response.status_code == 200
     assert response.json() == {}
@@ -59,4 +59,4 @@ def test_an_object_without_detections_is_left_out(client: TestClient, detections
     ["ztf", "gaia:123", ",".join(f"lsst:{n}" for n in range(1, 22))],  # no id, unknown survey, more than 20
 )
 def test_invalid_object_lists_are_a_400(client: TestClient, objects):
-    assert client.get("/htmx/sky_positions", params={"objects": objects}).status_code == 400
+    assert client.get("/sky_positions", params={"objects": objects}).status_code == 400
