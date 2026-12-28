@@ -1,7 +1,7 @@
 # multisurveys-apis
 
 One codebase serving several ALeRCE APIs (lightcurve, object, magstat, crossmatch,
-probability, aladin, stamp, classifier). They share **one Docker image** and **one
+probability, aladin, stamp, classifier, features, status). They share **one Docker image** and **one
 Helm chart** ([`charts/multisurvey_api/`](../charts/multisurvey_api/)); each runs as
 its own deployment in namespace `multisurvey-api-<service>` on EKS, behind an nginx
 sidecar that strips the per-service path prefix before forwarding to the app.
@@ -29,7 +29,7 @@ time, in short:
   magstat's release and parameter are `magstats`.
 - **Version.** Bump [`pyproject.toml`](pyproject.toml) before every build — it is the only
   place that holds the version (the app reads it via [`core/version.py`](src/core/version.py)),
-  the image tag = that version, and reusing a tag affects all 8 services. Locally, re-run
+  the image tag = that version, and reusing a tag affects all 10 services. Locally, re-run
   `poetry install` after a bump, or the app keeps reporting the old version.
 
 ## The `root_path` / prefix-strip gotcha

@@ -5,8 +5,8 @@ Monorepo of ALeRCE web service APIs.
 ## What's active vs. deprecated
 
 - **[`multisurveys-apis/`](multisurveys-apis/) is the current codebase** — one image/chart
-  serving 8 APIs (lightcurve, object, magstat, crossmatch, probability, aladin, stamp,
-  classifier). New work goes here. See [`multisurveys-apis/CLAUDE.md`](multisurveys-apis/CLAUDE.md).
+  serving 10 APIs (lightcurve, object, magstat, crossmatch, probability, aladin, stamp,
+  classifier, features, status). New work goes here. See [`multisurveys-apis/CLAUDE.md`](multisurveys-apis/CLAUDE.md).
 - The standalone per-service dirs (`lightcurve/`, `astroobject/`, `xmatch-service/`,
   `periodapi/`, `tns_api/`, `alerts-api/`, `multisurvey-stamps/`, …) are the **older APIs
   being deprecated** in favor of their multisurvey versions. Don't extend them unless asked.
@@ -43,7 +43,7 @@ reuses them, so opening a session is cheap (a local connection; that's why the m
 
 The `hybrid_webservices_health` CloudWatch dashboard keys every series on the ALB **target
 group** dimension, whose name is a truncated hash of the k8s object
-(`k8s-multisur-multisur-213937299c` — all 8 multisurvey APIs share that prefix). Recreating an
+(`k8s-multisur-multisur-213937299c` — all 10 multisurvey APIs share that prefix). Recreating an
 Ingress or TargetGroupBinding mints a new hash, so the dashboard keeps plotting the *old*
 target group: a permanently flat series that reads as a healthy zero rather than as broken
 monitoring. Repair it with
@@ -95,7 +95,7 @@ Python 3.11, Poetry, [`ruff`](https://docs.astral.sh/ruff/). For `multisurveys-a
   the `pyproject.toml` version, so any PR touching `multisurveys-apis/**` must increase it
   relative to `main` in [`multisurveys-apis/pyproject.toml`](multisurveys-apis/pyproject.toml),
   the only place that holds it (the app reads it back from the installed package).
-  Reusing a tag means the deploy ships stale code (and affects all 8 services).
+  Reusing a tag means the deploy ships stale code (and affects all 10 services).
 
 ## Future improvements
 

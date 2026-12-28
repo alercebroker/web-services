@@ -714,7 +714,7 @@ SQLAlchemy = "2.0.19"
 type = "git"
 url = "https://github.com/alercebroker/pipeline.git"
 reference = "multisurvey"
-resolved_reference = "49a95d98bc5774a873b4a7acd0dc316aeea76b8e"
+resolved_reference = "1c577dc162b375490265f34c02c8be1ca60a1e9d"
 subdirectory = "libs/db-plugins-multisurvey"
 
 [[package]]

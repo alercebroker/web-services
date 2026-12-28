@@ -29,12 +29,12 @@ def get_features(
             FeatureNameLut.feature_name.label("name"),
             Feature.value,
             Feature.band,
-            FeatureVersionLut.version_name.label("version"),
+            FeatureVersionLut.step_version_name.label("version"),
         )
         .join(FeatureNameLut, and_(FeatureNameLut.feature_id == Feature.feature_id, FeatureNameLut.sid == Feature.sid))
         .outerjoin(
             FeatureVersionLut,
-            and_(FeatureVersionLut.version_id == Feature.version, FeatureVersionLut.sid == Feature.sid),
+            and_(FeatureVersionLut.step_version_id == Feature.step_version_id, FeatureVersionLut.sid == Feature.sid),
         )
         .where(Feature.oid == oid, Feature.sid == sid)
         .order_by(FeatureNameLut.feature_name, Feature.band)
@@ -44,7 +44,7 @@ def get_features(
     if band is not None:
         stmt = stmt.where(Feature.band == band)
     if version is not None:
-        stmt = stmt.where(FeatureVersionLut.version_name == version)
+        stmt = stmt.where(FeatureVersionLut.step_version_name == version)
 
     with session_factory() as session:
         return session.execute(stmt).mappings().all()

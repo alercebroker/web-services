@@ -20,11 +20,16 @@ def client(db):
     with db.session() as session:
         session.add(Object(oid=NUMBER, tid=0, sid=ZTF, meanra=10.0, meandec=10.0, firstmjd=60000, lastmjd=60010))
         session.add_all(FeatureNameLut(feature_id=i, feature_name=n, sid=ZTF, tid=0) for i, n in ZTF_FEATURES.items())
-        session.add(FeatureVersionLut(version_id=VERSION_ID, version_name=VERSION_NAME, sid=ZTF, tid=0))
+        session.add(FeatureVersionLut(step_version_id=VERSION_ID, step_version_name=VERSION_NAME, sid=ZTF, tid=0))
         session.commit()
         session.add_all(
             Feature(
-                oid=NUMBER, sid=ZTF, feature_id=feature_id, band=band, version=VERSION_ID, value=feature_id + band / 10
+                oid=NUMBER,
+                sid=ZTF,
+                feature_id=feature_id,
+                band=band,
+                step_version_id=VERSION_ID,
+                value=feature_id + band / 10,
             )
             for feature_id in ZTF_FEATURES
             for band in (1, 2)
