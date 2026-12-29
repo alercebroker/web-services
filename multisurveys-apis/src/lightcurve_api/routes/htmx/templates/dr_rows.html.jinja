@@ -1,0 +1,23 @@
+{#
+  The ZTF Data Release rows of the panel "Other light curves" (sources_panel.html.jinja), from /htmx/external_sources:
+  the release objects within 1.5″ of this object, closest first. lightcurve-app.js fetches them when the panel is
+  first opened. They arrive unticked and locked: the script ticks the ones the user chose (by id), unlocks them while
+  "Show on the light curve" is on, and draws the sky plot from #dr-sky-data.
+  Same row as the associated objects: survey, id, and on the right what tells them apart, here band and distance.
+#}
+{% for row in rows %}
+<label class="lc-obj" data-key="dr:{{ row.id }}" data-tip="ZTF DR object {{ row.id }}, band {{ row.band }}, {{ '%.2f' | format(row.dist) }}″ from this object">
+  <input type="checkbox" name="dr.objects[]" value="{{ row.id }}" disabled>
+  <span class="lc-obj-survey" data-survey="ztf dr">DR</span>
+  <span class="lc-obj-id">{{ row.id }}</span>
+  <span class="lc-obj-score"><b class="lc-dr-band" data-band="{{ row.band }}">{{ row.band }}</b> {{ '%.2f' | format(row.dist) }}″</span>
+  <span class="lc-obj-meta">
+    <span>{{ row.nepochs }} epochs</span>
+    <span>field {{ row.fieldid }}, rcid {{ row.rcid }}</span>
+  </span>
+</label>
+{% else %}
+<span class="lc-muted">No ZTF DR object within {{ radius }}″.</span>
+{% endfor %}
+{% if rows %}<p class="lc-muted lc-dr-note">One object per band and ZTF field. Total magnitudes, from the science images.</p>{% endif %}
+<script type="application/json" id="dr-sky-data">{{ sky | tojson }}</script>

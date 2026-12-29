@@ -95,3 +95,20 @@ def get_ordered_detections_sql(
         )
 
         return session.execute(stmt).all()
+
+
+def get_detection_positions(
+    session_factory: Callable[..., ContextManager[Session]], objects: List[Tuple[int, int]]
+) -> list:
+    """Where each detection of ``objects`` ((oid, sid) pairs) was seen: rows of ``oid``, ``sid``, ``mjd``, ``ra``,
+    ``dec`` and ``band``, oldest first. One statement, on the detection table's index on oid."""
+    wanted = set(objects)
+    if not wanted:
+        return []
+    stmt = (
+        select(Detection.oid, Detection.sid, Detection.mjd, Detection.ra, Detection.dec, Detection.band)
+        .where(Detection.oid.in_({oid for oid, _ in wanted}), Detection.sid.in_({sid for _, sid in wanted}))
+        .order_by(Detection.mjd)
+    )
+    with session_factory() as session:
+        return [row for row in session.execute(stmt).all() if (row.oid, row.sid) in wanted]

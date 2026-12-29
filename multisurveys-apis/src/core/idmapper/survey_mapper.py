@@ -1,4 +1,4 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from fastapi import Query
 from pydantic import BeforeValidator
@@ -19,7 +19,11 @@ def _lowercase(value):
     return value.lower() if isinstance(value, str) else value
 
 
+# The surveys the APIs serve, the one place that lists them. Adding one also means a time conversion
+# (core/periodogram/barycentric.py), its bands and its marker on the light curve: tests/lightcurve_api/test_surveys.py
+# names each place.
 Survey = Annotated[Literal["ztf", "lsst"], BeforeValidator(_lowercase)]
+SUPPORTED_SURVEYS: tuple[str, ...] = get_args(get_args(Survey)[0])
 SurveyQuery = Annotated[
     Survey,
     Query(

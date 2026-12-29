@@ -1,5 +1,5 @@
-from src.aladin_api.models.object import RawObjectsRequest
-from src.core.idmapper.idmapper import encode_ids
+from aladin_api.models.object import RawObjectsRequest
+from core.idmapper.idmapper import encode_ids
 from ..services.aladin_parser import object_parser, loads_objects_list
 from core.repository.queries.objects import query_common_object
 
