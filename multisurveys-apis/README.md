@@ -49,8 +49,8 @@ form a group. Where it is enabled:
   plot of their offsets. The panel starts folded, at the bottom of the side panel (the astronomers asked that other
   objects never come before the object's own light curve), and its ZTF DR rows are only searched when it's opened.
   The ZTF DR is searched around this object only, whatever is drawn.
-  Without `ASSOCIATION_SCHEMA` the panel lists this object and the ZTF DR rows. With a group, the panel's title
-  carries an "Experimental" badge.
+  Without `ASSOCIATION_SCHEMA` the panel lists this object and the ZTF DR rows. With it, the panel's title
+  carries an "Experimental" badge, also for an object with no associated objects.
 - When the viewed object is a star that moves (its Gaia DR3 match, from `xmatch`, drifts at least 0.2″ between 2016
   and today with a motion of 5 standard errors or more), the sky plot draws its path from its Gaia position in 2016
   to today, and the panel says how fast it moves: its objects of other years, in any survey and in the ZTF DR, lie
