@@ -1,5 +1,6 @@
 import { draw } from "./ui_tools.js";
 import { best_image_survey } from "./image_survey.js";
+import { add_catalogs } from "./catalogs.js";
 
 // Longer than on the first load: the card already shows an image, and the answer can be slow while it downloads
 const CLICK_COVERAGE_TIMEOUT_MS = 30000
@@ -37,10 +38,6 @@ class creatorAladin {
     this._catalog = config
     this._catalog.addSources(this.sources)
     this._aladin.addCatalog(this._catalog)
-  }
-
-  add_catalog_information(new_catalog) {
-    this._aladin.addCatalog(new_catalog)
   }
 
   // Changes the background only when the object needs another one, to keep an image the user chose by hand
@@ -170,13 +167,7 @@ function add_catalogs_information(aladin, coordinates){
     return
   }
 
-  let simbad_catalog = A.catalogFromSimbad(coordinates, 0.014, { onClick: 'showTable', })
-  let ned_catalog = A.catalogFromNED(coordinates, 0.014, { onClick: 'showTable', shape: 'plus', })
-  let vizier_catalog = A.catalogFromVizieR('I/311/hip2', coordinates, 0.014, { onClick: 'showTable', })
-
-  aladin.add_catalog_information(simbad_catalog)
-  aladin.add_catalog_information(ned_catalog)
-  aladin.add_catalog_information(vizier_catalog)
+  add_catalogs(aladin.aladin, coordinates)
 }
 
 export function elementReady(selector) {
