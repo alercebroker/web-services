@@ -1,9 +1,9 @@
 import { draw } from "./ui_tools.js";
-import { best_image_survey } from "./image_survey.js";
+import { best_image_survey, default_image_survey } from "./image_survey.js";
 import { add_catalogs } from "./catalogs.js";
 
-// Longer than on the first load: the card already shows an image, and the answer can be slow while it downloads
-const CLICK_COVERAGE_TIMEOUT_MS = 30000
+// How long the first image waits to know the best survey, before showing the default one
+const FIRST_IMAGE_WAIT_MS = 3000
 
 
 class creatorAladin {
@@ -41,9 +41,9 @@ class creatorAladin {
   }
 
   // Changes the background only when the object needs another one, to keep an image the user chose by hand
-  async update_image_survey(object){
+  async update_image_survey(object, best_survey = best_image_survey(object)){
     this._shown_object = object
-    let image_survey = await best_image_survey(object, CLICK_COVERAGE_TIMEOUT_MS)
+    let image_survey = await best_survey
     let is_outdated = this._shown_object !== object  // another object was clicked while waiting
 
     if(is_outdated || !image_survey || image_survey === this._image_survey){
@@ -51,7 +51,7 @@ class creatorAladin {
     }
 
     this._image_survey = image_survey
-    this._aladin.setImageSurvey(image_survey)
+    this._aladin.setImageSurvey(aladin_image(image_survey))
   }
 
 }
@@ -63,13 +63,21 @@ export async function init(aladin_library) {
   let objects = check_objects_array(raw_data.objects, raw_data.selected_object)
   let selected_object = raw_data.selected_object
   let new_object = null
+  let container = document.getElementById("aladin-lite-div")
+  let best_survey = best_image_survey(selected_object)
   let [image_survey] = await Promise.all([
-    best_image_survey(selected_object),
+    Promise.race([best_survey, wait(FIRST_IMAGE_WAIT_MS).then(() => default_image_survey(selected_object))]),
     aladin_library.then((A) => A.init),
   ])
-  let aladin = A.aladin('#aladin-lite-div', 
+
+  // The page may have replaced this card with another object's while it waited
+  if(!container.isConnected){
+    return
+  }
+
+  let aladin = A.aladin(container, 
       {
-          survey: image_survey,
+          survey: image_survey && aladin_image(image_survey),
           fov: 0.01, 
           cooFrame: 'J2000d', 
           showReticle: true,
@@ -93,10 +101,20 @@ export async function init(aladin_library) {
 
 
   on_selected_object_change(selected_object, aladin_instance)
+  aladin_instance.update_image_survey(selected_object, best_survey)
   document.getElementById("aladin-loader").classList.add("tw-hidden")
 
 }
 
+
+function wait(ms){
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// Aladin's layer menu shows the name, which would be the url without it
+function aladin_image(image_survey){
+  return A.imageHiPS(image_survey.url, { name: image_survey.id })
+}
 
 function check_objects_array(objects, selected_object){
   return objects.some(o => o.oid === selected_object.oid) ? objects : [selected_object, ...objects]

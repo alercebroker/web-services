@@ -76,10 +76,12 @@ async function fetch_first(urls) {
   for (let url of urls) {
     try {
       let response = await fetch(url, { signal: AbortSignal.timeout(MIRROR_TIMEOUT_MS) })
-      if (response.ok) {
-        return await response.text()
+      let text = await response.text()
+      // A site under maintenance can answer 200 with a web page
+      if (response.ok && text.includes('<VOTABLE')) {
+        return text
       }
-      errors.push(`${new URL(url).host}: ${response.status}`)
+      errors.push(`${new URL(url).host}: ${response.ok ? 'not a VOTable' : response.status}`)
     } catch (error) {
       errors.push(`${new URL(url).host}: ${error.message}`)
     }
