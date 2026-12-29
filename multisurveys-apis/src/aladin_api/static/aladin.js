@@ -1,13 +1,20 @@
 import { draw } from "./ui_tools.js";
+import { best_image_survey, default_image_survey } from "./image_survey.js";
+import { add_catalogs } from "./catalogs.js";
+
+// How long the first image waits to know the best survey, before showing the default one
+const FIRST_IMAGE_WAIT_MS = 3000
 
 
 class creatorAladin {
 
-  constructor(aladin, objects = []){
+  constructor(aladin, objects = [], image_survey = null){
     this._aladin = aladin
     this._catalog = null
     this._objects = objects
     this.sources = []
+    this._image_survey = image_survey
+    this._shown_object = null
   }
 
   get aladin(){
@@ -33,35 +40,51 @@ class creatorAladin {
     this._aladin.addCatalog(this._catalog)
   }
 
-  add_catalog_information(new_catalog) {
-    this._aladin.addCatalog(new_catalog)
+  // Changes the background only when the object needs another one, to keep an image the user chose by hand
+  async update_image_survey(object, best_survey = best_image_survey(object)){
+    this._shown_object = object
+    let image_survey = await best_survey
+    let is_outdated = this._shown_object !== object  // another object was clicked while waiting
+
+    if(is_outdated || !image_survey || image_survey === this._image_survey){
+      return
+    }
+
+    this._image_survey = image_survey
+    this._aladin.setImageSurvey(aladin_image(image_survey))
   }
 
 }
 
 
-export async function init(A) {
-  await A.init
-  
-  
+// aladin_library: promise of Aladin Lite's A, so the image survey is chosen while the library downloads
+export async function init(aladin_library) {
   let raw_data = JSON.parse(document.getElementById("aladin-data").text)
   let objects = check_objects_array(raw_data.objects, raw_data.selected_object)
   let selected_object = raw_data.selected_object
   let new_object = null
-  let SURVEY_HIPS = {
-    0: 'P/PanSTARRS/DR1/color-z-zg-g',            // ZTF (northern sky)
-    1: 'CDS/P/DESI-Legacy-Surveys/DR10/color',    // LSST (southern sky)
+  let container = document.getElementById("aladin-lite-div")
+  let best_survey = best_image_survey(selected_object)
+  let [image_survey] = await Promise.all([
+    Promise.race([best_survey, wait(FIRST_IMAGE_WAIT_MS).then(() => default_image_survey(selected_object))]),
+    aladin_library.then((A) => A.init),
+  ])
+
+  // The page may have replaced this card with another object's while it waited
+  if(!container.isConnected){
+    return
   }
-  let aladin = A.aladin('#aladin-lite-div', 
+
+  let aladin = A.aladin(container, 
       {
-          survey: SURVEY_HIPS[selected_object.sid],
+          survey: image_survey && aladin_image(image_survey),
           fov: 0.01, 
           cooFrame: 'J2000d', 
           showReticle: true,
       }
   );
   let catalog_config = A.catalog({ sourceSize: 10, shape: draw})
-  let aladin_instance = new creatorAladin(aladin, objects)
+  let aladin_instance = new creatorAladin(aladin, objects, image_survey)
   let new_source = create_source(aladin_instance)
 
   
@@ -72,15 +95,26 @@ export async function init(A) {
     if(event?.catalog?.name == "catalog"){
       new_object = find_object_in_catalog(event, aladin_instance)
       on_selected_object_change(new_object, aladin_instance)
+      aladin_instance.update_image_survey(new_object)
     }
   })
 
 
   on_selected_object_change(selected_object, aladin_instance)
+  aladin_instance.update_image_survey(selected_object, best_survey)
   document.getElementById("aladin-loader").classList.add("tw-hidden")
 
 }
 
+
+function wait(ms){
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+// Aladin's layer menu shows the name, which would be the url without it
+function aladin_image(image_survey){
+  return A.imageHiPS(image_survey.url, { name: image_survey.id })
+}
 
 function check_objects_array(objects, selected_object){
   return objects.some(o => o.oid === selected_object.oid) ? objects : [selected_object, ...objects]
@@ -111,7 +145,7 @@ function find_object_in_catalog(object_selected, aladin){
     return null
   }
 
-  return {'oid': found_object.oid, 'meanra': found_object.meanra, 'meandec': found_object.meandec }
+  return {'oid': found_object.oid, 'sid': found_object.sid, 'meanra': found_object.meanra, 'meandec': found_object.meandec }
 }
 
 function on_selected_object_change(view_object, aladin){
@@ -151,14 +185,7 @@ function add_catalogs_information(aladin, coordinates){
     return
   }
 
-  let simbad_catalog = A.catalogFromSimbad(coordinates, 0.014, { onClick: 'showTable', })
-  let ned_catalog = A.catalogFromNED(coordinates, 0.014, { onClick: 'showTable', shape: 'plus', })
-  let vizier_catalog = A.catalogFromVizieR('I/311/hip2', coordinates, 0.014, { onClick: 'showTable', })
-
-  aladin.add_catalog_information(simbad_catalog)
-  aladin.add_catalog_information(ned_catalog)
-  aladin.add_catalog_information(vizier_catalog)
-
+  add_catalogs(aladin.aladin, coordinates)
 }
 
 export function elementReady(selector) {
