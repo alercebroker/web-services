@@ -5,7 +5,7 @@
   - the objects the association links to this one (members of its group), ticked;
   - nearby objects that scored below the threshold, unticked;
   - the ZTF Data Release objects within 1.5″ (dr_rows.html.jinja), fetched when the panel is first opened, unticked.
-  The first two exist only where ASSOCIATION_SCHEMA is set; without it the list is this object and the ZTF DR.
+  The first two exist only where the association is on (core/association.py); without it the list is this object and the ZTF DR.
   When this object's Gaia DR3 match moves enough (services/gaia_motion.py), the sky plot draws its path since 2016
   and #sources-motion says how fast; both come with the ZTF DR rows.
   The panel starts folded: the astronomers asked that other objects never come before the object's own light curve.

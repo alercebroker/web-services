@@ -115,8 +115,9 @@ def test_the_group_panel_costs_one_statement(client: TestClient, group, db_setup
     assert with_panel - without_panel == 1
 
 
-def test_widget_without_association_schema_has_no_group(client: TestClient, group, monkeypatch):
-    monkeypatch.setattr(association_setting, "ASSOCIATION_SCHEMA", None)
+@pytest.mark.parametrize("setting, value", [("ASSOCIATION_SCHEMA", None), ("ASSOCIATION_ENABLED", False)])
+def test_widget_with_association_off_has_no_group(client: TestClient, group, monkeypatch, setting, value):
+    monkeypatch.setattr(association_setting, setting, value)
     response = client.get("/htmx/lightcurve", params={"oid": group["ztf_a"], "survey_id": "ztf"})
 
     assert response.status_code == 200

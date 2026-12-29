@@ -78,6 +78,11 @@ locally, add the variable to the light curve API's entry in `config.yaml`, and t
       ASSOCIATION_SCHEMA: <schema with the association tables>
 ```
 
+**To hide it**, add `ASSOCIATION_ENABLED: false` next to `ASSOCIATION_SCHEMA`, in the light curve API and in the object
+API, and restart them (in production: change both APIs' values and redeploy the same image, no release needed). No
+group, badge or "Also seen as" column is shown and the association tables aren't read; the panel "Other light curves"
+stays, with the ZTF Data Release only. Remove the line, or set it to `true`, to show it again.
+
 How it is served:
 
 - `GET /htmx/lightcurve` embeds the group (members and nearby objects, one more statement) next to the object's

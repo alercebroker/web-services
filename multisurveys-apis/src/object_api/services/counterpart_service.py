@@ -1,6 +1,6 @@
 """The "Also seen as" column of the results table: the other members of each listed object's association group.
 
-Like the light curve's group panel, it shows only where ASSOCIATION_SCHEMA is set, and the route treats a failed
+Like the light curve's group panel, it shows only where the association is on (core/association.py), and the route treats a failed
 lookup as no counterparts, so the results are shown either way. A page costs one statement whatever its size:
 each query is a full round trip to a distant database (see "The database is far from the APIs" in the
 repository's CLAUDE.md).
