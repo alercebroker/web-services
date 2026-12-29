@@ -27,6 +27,7 @@ app.include_router(htmx.router, tags=["Browser UI (HTMX)"])
 static_path = Path(__file__).resolve().parent / "static"
 mount_static(app, "/static", static_path, "static")
 mount_static(app, "/htmx", "src/core/htmx", "htmx")
+mount_static(app, "/aladin", "src/core/aladin", "aladin")
 
 app = CORSMiddleware(
     app,

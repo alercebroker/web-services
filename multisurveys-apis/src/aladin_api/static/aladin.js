@@ -50,7 +50,7 @@ export async function init(A) {
   let new_object = null
   let SURVEY_HIPS = {
     0: 'P/PanSTARRS/DR1/color-z-zg-g',            // ZTF (northern sky)
-    1: 'CDS/P/DESI-Legacy-Surveys/DR10/color',    // LSST (southern sky)
+    1: 'CDS/P/DESI-Legacy-Surveys/DR11/color',    // LSST (southern sky)
   }
   let aladin = A.aladin('#aladin-lite-div', 
       {
